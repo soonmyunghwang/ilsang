@@ -777,6 +777,33 @@ main{min-width:0}
   .chart .draw{stroke-dashoffset:0}
 }
 .fitem .mini-step span{white-space:nowrap}
+/* the island */
+.world{display:block; width:100%; height:auto; border-radius:16px}
+.world .tree{width:112px; height:102px; filter:none!important}
+.world .pl{cursor:pointer; outline:none}
+.world .hit{fill:transparent; stroke:transparent; stroke-width:1.5}
+.world .pl.on .hit{stroke:rgba(255,255,255,.75); stroke-dasharray:3 4}
+.world .pl:focus-visible .hit{stroke:#fff; stroke-width:2.5}
+.world .drift{animation:wdrift 9s ease-in-out infinite alternate}
+.world .bob{animation:wbob 4s ease-in-out infinite alternate}
+.world .mill{animation:wspin 14s linear infinite}
+.world .glow{animation:wglow 3.2s ease-in-out infinite alternate}
+.world .ripple{animation:wglow 4s ease-in-out infinite alternate}
+@keyframes wdrift{to{transform:translate(14px,-5px)}}
+@keyframes wbob{to{transform:translateY(-2.5px)}}
+@keyframes wspin{to{transform:rotate(360deg)}}
+@keyframes wglow{from{opacity:.2}to{opacity:.5}}
+@media (prefers-reduced-motion:reduce){.world *{animation:none!important}}
+.world-info{margin-top:12px; font-size:13px; line-height:1.45; min-height:56px}
+.world-info b{display:block; font-size:14px; font-weight:500}
+.world-info span{color:var(--muted)}
+.world-next{font-size:13px; margin:6px 0 0}
+.world-card details{margin-top:12px; border-top:1px solid var(--line); padding-top:4px}
+.world-card summary{cursor:pointer; font-size:13px; font-weight:500; min-height:40px; display:flex; align-items:center; justify-content:space-between; list-style:none}
+.world-card summary::-webkit-details-marker{display:none}
+.world-card summary::after{content:"+"; font-size:18px; color:var(--muted)}
+.world-card details[open] summary::after{content:"–"}
+.node.rested{background:transparent; border:2px dashed var(--muted)}
 </style>
 </head>
 <body>
@@ -1207,7 +1234,7 @@ const GROUP_KO = { Protein: '단백질', Produce: '채소 · 과일', 'Cans and 
 const SLOT_KO = { Breakfast: '아침', Lunch: '점심', Dinner: '저녁' };
 
 /* ---------- data layer ---------- */
-const norm = s => { s.lists = s.lists || []; s.routines = s.routines || []; s.todos = s.todos || []; s.trainDays = s.trainDays || {}; s.myMeals = s.myMeals || []; s.steps = s.steps || {}; s.foods = s.foods || []; s.program = s.program || {}; s.fluids = s.fluids || []; s.weights = s.weights || {}; s.missing = s.missing || {}; return s; };
+const norm = s => { s.lists = s.lists || []; s.routines = s.routines || []; s.todos = s.todos || []; s.trainDays = s.trainDays || {}; s.doneDays = s.doneDays || {}; s.myMeals = s.myMeals || []; s.steps = s.steps || {}; s.foods = s.foods || []; s.program = s.program || {}; s.fluids = s.fluids || []; s.weights = s.weights || {}; s.missing = s.missing || {}; return s; };
 const Store = {
   s: null,
   key() { return LIVE ? 'ilsang.live.v1' : 'kept.v2'; },
@@ -1303,12 +1330,6 @@ function readiness(c) {
   const light = c.quality <= 2 || c.stress >= 4 || h < 6;
   const reason = c.quality <= 2 ? L('low sleep quality', '수면의 질이 낮음') : c.stress >= 4 ? L('high stress', '스트레스가 높음') : h < 6 ? L('under 6 hours of sleep', '수면 6시간 미만') : '';
   return { h, score, light, reason };
-}
-function checkinStreak() {
-  const set = new Set(Store.s.checkins.map(c => c.date));
-  let d = today0(); if (!set.has(iso(d))) d = addDays(d, -1);
-  let n = 0; while (set.has(iso(d))) { n++; d = addDays(d, -1); }
-  return n;
 }
 function workoutWeekStreak() {
   let n = 0; let m = addDays(mondayOf(today0()), -7);
@@ -1464,12 +1485,6 @@ function waterCard(delay) {
 }
 
 /* ---------- streak, headline, food ---------- */
-function longestStreak() {
-  const ds = [...new Set(Store.s.checkins.map(c => c.date))].sort();
-  let best = 0, run = 0, prev = null;
-  ds.forEach(d => { run = prev && iso(addDays(fromIso(prev), 1)) === d ? run + 1 : 1; best = Math.max(best, run); prev = d; });
-  return best;
-}
 const dayIndex = () => Math.floor(today0().getTime() / 864e5);
 const pick = (list) => list[dayIndex() % list.length];
 const LINES = {
@@ -1497,15 +1512,15 @@ function heroCopy(ci, rd, p, streak) {
 
 function streakCard() {
   const t = today0(), ti = iso(t);
-  const n = checkinStreak(), best = Math.max(longestStreak(), n), doneToday = !!Api.checkinFor(ti);
+  const { n, best, saved, used } = streakInfo();
   const ciSet = new Set(Store.s.checkins.map(c => c.date)), wSet = new Set(Store.s.workouts.map(w => w.date));
   const days = [...Array(14)].map((_, i) => addDays(t, i - 13));
   const nodes = days.map((d, i) => {
-    const di = iso(d), on = ciSet.has(di), today = di === ti, next = days[i + 1] && ciSet.has(iso(days[i + 1]));
-    const link = i < 13 ? `<span class="chain-link ${on && next ? 'on' : ''}"></span>` : '';
+    const di = iso(d), on = ciSet.has(di), today = di === ti, kept = x => ciSet.has(x) || used.has(x), next = days[i + 1] && kept(iso(days[i + 1]));
+    const link = i < 13 ? `<span class="chain-link ${kept(di) && next ? 'on' : ''}"></span>` : '';
     const node = today && !on
       ? `<button class="node pending" data-act="checkin" aria-label="${L('Check in for today', '오늘 체크인')}"><span>+</span></button>`
-      : `<span class="node ${on ? 'on' : ''} ${wSet.has(di) ? 'wk' : ''}" title="${di}"></span>`;
+      : `<span class="node ${on ? 'on' : used.has(di) ? 'rested' : ''} ${wSet.has(di) ? 'wk' : ''}" title="${di}"></span>`;
     return `<div class="chain-cell">${node}${link}<span class="chain-d">${dow(d).charAt(0)}</span></div>`;
   }).join('');
   const flame = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M12 2c1 3.5 4.8 5.6 4.8 10.4A4.8 4.8 0 0 1 12 17.2a4.8 4.8 0 0 1-4.8-4.8c0-1.8.8-3.2 1.8-4.2.1 1.6.9 2.8 2.1 3.3C10.6 8.7 11.2 5.2 12 2Zm0 20a7 7 0 0 1-7-7c0-.6.1-1.2.2-1.7A6.8 6.8 0 0 0 12 19.2a6.8 6.8 0 0 0 6.8-5.9c.1.5.2 1.1.2 1.7a7 7 0 0 1-7 7Z"/></svg>';
@@ -1516,7 +1531,9 @@ function streakCard() {
       <div style="text-align:right"><div class="eyebrow">${L('Best', '최고')}</div><b class="num disp" style="font-size:22px">${best}</b></div>
     </div>
     <div class="chain" role="img" aria-label="${L('Last 14 days', '최근 14일')}">${nodes}</div>
-    <div class="chain-key"><span><i class="node on"></i>${L('Checked in', '체크인')}</span><span><i class="node on wk"></i>${L('Trained', '운동')}</span></div>
+    <div class="chain-key"><span><i class="node on"></i>${L('Checked in', '체크인')}</span><span><i class="node on wk"></i>${L('Trained', '운동')}</span>${[...used].some(d => d >= iso(days[0])) ? `<span><i class="node rested"></i>${L('Rest day', '쉬는 날')}</span>` : ''}</div>
+    <div class="spread" style="font-size:13px; margin-top:12px; padding-top:12px; border-top:1px solid var(--line)"><b style="font-weight:500">${L('Rest days saved', '모아 둔 쉬는 날')}</b><span class="num">${saved} / ${REST_MAX}</span></div>
+    <p class="muted" style="font-size:12px; margin:6px 0 0">${L('You get one every Monday, up to three. A day you miss uses one, and your streak carries on.', '월요일마다 하나씩, 최대 3개까지 모여요. 놓친 날에 하나를 쓰고 연속 기록은 이어져요.')}</p>
   </section>`;
 }
 
@@ -1732,6 +1749,140 @@ function checkStamps() {
   try { localStorage.setItem('ilsang.stamps', JSON.stringify([...new Set([...(seen || []), ...got.map(s => s.id)])])); } catch (e) {}
   if (fresh.length) setTimeout(() => toast(L(`New stamp: ${fresh.map(s => s.name).join(', ')}`, `새 스탬프: ${fresh.map(s => s.name).join(', ')}`)), 2800);
 }
+/* ---------- the world: XP, levels, weekly challenges and rest days, all worked out from what's already logged ---------- */
+const XP = { workout: 30, water: 20, steps: 20, checkin: 10, food: 10, todo: 5, challenge: 50 }, TODO_CAP = 10, REST_MAX = 3, CH_FROM = '2026-12-21';
+/* check-in streak with rest days: one is added in the first week and every Monday after, up to three; a missed day uses one */
+function streakInfo() {
+  const set = new Set(Store.s.checkins.map(c => c.date)), ds = [...set].sort(), ti = iso(today0()), used = new Set();
+  let n = 0, best = 0, saved = 0;
+  if (ds.length) for (let d = fromIso(ds[0]), i = 0; iso(d) <= ti; d = addDays(d, 1), i++) {
+    const di = iso(d);
+    if (!i || d.getDay() === 1) saved = Math.min(REST_MAX, saved + 1);
+    if (set.has(di)) best = Math.max(best, ++n);
+    else if (di === ti) break; // today isn't missed yet
+    else if (n && saved) { saved--; used.add(di); }
+    else n = 0;
+  }
+  return { n, best, saved, used };
+}
+const checkinStreak = () => streakInfo().n;
+/* to-dos finished per day: the Sheet's count for old days, what's on screen for recent ones; ticking a future day counts when it comes */
+function doneDays() {
+  const ti = iso(today0()), from = iso(addDays(today0(), -98)), o = {};
+  Object.entries(Store.s.doneDays || {}).forEach(([d, n]) => { if (d < from) o[d] = n; });
+  Store.s.todos.forEach(t => { if (t.st === 'done' && t.date >= from && t.date <= ti) o[t.date] = (o[t.date] || 0) + 1; });
+  return o;
+}
+const onTime = c => { const [a, b] = c.bed.split(':').map(Number); return (a < 12 ? a + 24 : a) * 60 + b <= 24 * 60 + 45; };
+function worldLog() {
+  const h = histAll(), ti = iso(today0()), days = f => Object.keys(h).filter(d => d <= ti && f(h[d]));
+  return { workout: Store.s.workouts.map(w => w.date), water: days(x => x[0] >= WATER_GOAL), food: days(x => x[1]), steps: Object.entries(Store.s.steps || {}).filter(x => x[1].n >= STEP_GOAL).map(x => x[0]),
+    checkin: [...new Set(Store.s.checkins.map(c => c.date))], bed: [...new Set(Store.s.checkins.filter(onTime).map(c => c.date))], done: doneDays() };
+}
+/* three challenges a week: workouts always, one habit and one to-do challenge in turn. The same week always gets the same three. */
+const CHALLENGES = {
+  workout: [3, 'Finish 3 workouts', '운동 3번 하기'], water: [4, 'Drink 2 L on 4 days', '4일 동안 물 2L 마시기'], food: [6, 'Log food on 6 days', '6일 동안 음식 기록하기'],
+  bed: [4, 'In bed by 12:45 on 4 nights', '4일 동안 12:45 전에 눕기'], checkin: [7, 'Check in every day', '매일 체크인하기'], steps: [3, 'Walk 10,000 steps on 3 days', '3일 동안 1만 보 걷기'],
+  done: [25, 'Finish 25 to-dos', '할 일 25개 끝내기'], doneDays: [6, 'Finish a to-do on 6 days', '6일 동안 할 일 하나 이상 끝내기'],
+};
+function challengesFor(mon, log) {
+  const wk = Math.round((fromIso(mon) - fromIso(CH_FROM)) / 6048e5), before = iso(addDays(fromIso(mon), -14)), to = iso(addDays(fromIso(mon), 6)), inWk = d => d >= mon && d <= to;
+  const synced = Object.entries(Store.s.steps || {}).some(([d, x]) => d >= before && d < mon && x.n > 0); // no step challenge until steps arrive
+  const habits = ['water', 'food', 'bed', 'checkin', ...(synced ? ['steps'] : [])];
+  return ['workout', habits[((wk % habits.length) + habits.length) % habits.length], wk % 2 ? 'doneDays' : 'done'].map(k => {
+    const d = Object.entries(log.done).filter(x => inWk(x[0])), n = k === 'done' ? sum(d.map(x => x[1])) : k === 'doneDays' ? d.filter(x => x[1]).length : log[k].filter(inWk).length, [goal, en, ko] = CHALLENGES[k];
+    return { k, goal, n: Math.min(n, goal), got: n >= goal, name: L(en, ko) };
+  });
+}
+const levelNeeds = lv => 75 + 25 * lv; // level 1 to 2 takes 100 XP, and each level takes 25 more
+function worldState() {
+  const log = worldLog(), now = iso(mondayOf(today0())), first = now < CH_FROM ? CH_FROM : now;
+  let won = 0; for (let m = CH_FROM; m <= now; m = iso(addDays(fromIso(m), 7))) won += challengesFor(m, log).filter(c => c.got).length;
+  const c = { workout: log.workout.length, water: log.water.length, steps: log.steps.length, checkin: log.checkin.length, food: log.food.length, todo: sum(Object.values(log.done).map(n => Math.min(n, TODO_CAP))), challenge: won };
+  const total = Object.keys(XP).reduce((a, k) => a + XP[k] * c[k], 0);
+  let lv = 1, xp = total; while (xp >= levelNeeds(lv)) xp -= levelNeeds(lv++);
+  const miles = journey().miles, n = { yard: c.workout, pond: c.water, road: Math.floor(miles), garden: c.food, study: sum(Object.values(log.done)), lamp: c.checkin + log.bed.length }, st = {};
+  Object.keys(n).forEach(k => st[k] = PLACES[k].at.filter(x => x <= n[k]).length);
+  return { c, total, lv, xp, need: levelNeeds(lv), n, st, week: challengesFor(first, log), soon: now < CH_FROM, lit: log.checkin.includes(iso(today0())) };
+}
+const PLACES = {
+  tree: { en: 'Persimmon tree', ko: '감나무' },
+  yard: { en: 'Training yard', ko: '운동 마당', at: [1, 8, 25, 60], by: ['workouts', '운동'], d: ['Grows with workouts.', '운동할수록 커져요.'] },
+  pond: { en: 'Pond', ko: '연못', at: [3, 14, 40, 90], by: ['2 L water days', '물 2L 마신 날'], d: ['Fills on days you drink 2 L.', '물 2L를 마신 날마다 차올라요.'] },
+  road: { en: 'Road', ko: '길', at: [13, 50, 120, 250], by: ['miles', '마일'], d: ['Gets longer with your synced steps.', '동기화된 걸음만큼 길어져요.'] },
+  garden: { en: 'Kitchen garden', ko: '텃밭', at: [7, 21, 50, 100], by: ['days with food logged', '음식 기록한 날'], d: ['New rows for days you log food.', '음식을 기록한 날마다 이랑이 늘어요.'] },
+  study: { en: 'Study house', ko: '서재', at: [15, 75, 250, 600], by: ['to-dos', '할 일'], d: ['Grows with to-dos and routines you finish.', '할 일과 루틴을 끝낼수록 커져요.'] },
+  lamp: { en: 'Lanterns', ko: '등불', at: [7, 30, 80, 160], by: ['check-ins and nights in bed by 12:45', '체크인과 12:45 전에 누운 날'], d: ['They light up on days you check in.', '체크인한 날에 불이 켜져요.'] },
+};
+/* something new appears on the island at these levels */
+const ARRIVALS = [[3, 'birds', 'Birds', '새'], [6, 'boat', 'A rowboat', '조각배'], [9, 'cat', 'A cat', '고양이'], [12, 'bridge', 'Water lilies', '수련'], [15, 'kite', 'A kite', '연'], [20, 'mill', 'A windmill', '풍차'], [25, 'balloon', 'A hot-air balloon', '열기구'], [30, 'light', 'A lighthouse', '등대']];
+let worldSel = 'tree';
+function worldArt(w, g) {
+  const hr = new Date().getHours(), night = hr >= 18 || hr < 6, has = k => w.lv >= ARRIVALS.find(a => a[1] === k)[0];
+  const c = (x, y, r, f) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`, r = (x, y, w2, h, f, q = 0) => `<rect x="${x}" y="${y}" width="${w2}" height="${h}" rx="${q}" fill="${f}"/>`, p = (d, f) => `<path d="${d}" fill="${f}"/>`, e = (x, y, a, b, f) => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${f}"/>`;
+  const place = (k, art, hit) => `<g class="pl ${worldSel === k ? 'on' : ''}" data-act="world-pick" data-k="${k}" tabindex="0" role="button" aria-label="${L(PLACES[k].en, PLACES[k].ko)}"><rect class="hit" x="${hit[0]}" y="${hit[1]}" width="${hit[2]}" height="${hit[3]}" rx="10"/>${art}</g>`;
+  const wood = '#7A5236', roof = '#8562BC', wall = '#EFE3CF', glow = '#F6D98A', st = w.st;
+  let s = r(0, 0, 360, 240, night ? '#26324A' : '#C9DDE6') + (night ? c(306, 36, 13, '#F3EBD2') + c(311, 32, 11, '#26324A') + [[40, 28], [92, 48], [150, 22], [222, 40], [258, 20], [338, 66]].map(([x, y]) => c(x, y, 1.2, '#E9E6D8')).join('') : c(306, 38, 15, '#F6E3B0'));
+  s += p('M0 122Q60 72 120 114Q190 60 262 112Q310 84 360 114V240H0z', night ? '#38506A' : '#A9C4BE') + r(0, 150, 360, 90, night ? '#2F4A66' : '#8FBCD0');
+  if (has('balloon')) s += `<g class="drift">${c(104, 40, 15, '#CB3F58')}${p('M91 47L100 62H108L117 47z', '#CB3F58')}${e(104, 40, 5, 15, '#F6E3B0')}${r(100, 65, 8, 6, wood, 1)}</g>`;
+  if (has('light')) s += p('M334 150L338 104H348L352 150z', wall) + r(336, 120, 14, 9, '#CB3F58') + r(337, 95, 12, 9, night ? glow : '#F3EBD2', 2) + p('M335 95L343 87L351 95z', '#CB3F58');
+  s += e(180, 187, 164, 45, '#C9AE84') + e(180, 180, 164, 43, night ? '#5F7F5C' : '#9DB884');
+  if (has('mill')) s += p('M213 142L217 108H227L231 142z', wall) + p('M215 108L222 99L229 108z', wood) + `<g class="mill" style="transform-origin:222px 110px">${[0, 90, 180, 270].map(a => `<rect x="220" y="88" width="4" height="22" fill="#FFF8EA" stroke="#7A5236" stroke-width=".7" transform="rotate(${a} 222 110)"/>`).join('')}</g>`;
+  s += place('road', `<path d="${['M180 222V206', 'M180 222Q172 204 184 192', 'M180 222Q160 200 200 187Q222 180 222 170', 'M180 222Q160 200 200 187Q250 172 228 157Q214 150 200 150', 'M180 222Q160 200 200 187Q250 172 228 157Q200 143 166 144Q140 146 128 154'][st.road]}" fill="none" stroke="#E6D3AE" stroke-width="10" stroke-linecap="round"/>`, [156, 184, 58, 40]);
+  let y = '';
+  y = r(74, 153, 46, 4, wood, 2); // bench
+  if (st.yard > 0) y += r(74, 141, 46, 2.5, '#44464C', 1) + [78, 116].map(x => c(x, 142, 6 + (st.yard > 2 ? 2 : 0), '#44464C')).join('') + r(84, 142, 3, 12, wood) + r(107, 142, 3, 12, wood);
+  if (st.yard > 1) y = r(66, 112, 4, 45, '#8A5A33') + r(124, 112, 4, 45, '#8A5A33') + p('M56 114L97 92L138 114z', '#3E6B5A') + y;
+  if (st.yard > 2) y += r(50, 142, 3, 16, wood) + r(50, 140, 16, 3, wood, 1) + r(60, 143, 6, 12, '#CB3F58', 3);
+  if (st.yard > 3) y += r(96, 78, 2, 16, wood) + p('M98 78L114 83L98 88z', '#D9652B');
+  s += place('yard', y, [46, 96, 96, 66]);
+  const pw = [15, 22, 30, 37, 43][st.pond];
+  s += place('pond', e(276, 193, pw + 4, pw * .36 + 3, '#7F9E6C') + e(276, 193, pw, pw * .36, night ? '#4F83A6' : '#6FA6C4') + `<ellipse class="ripple" cx="276" cy="193" rx="${pw * .5}" ry="${pw * .17}" fill="none" stroke="#DCEEF5" stroke-width="1"/>` + (st.pond > 1 ? r(276 + pw - 2, 178, 1.8, 14, '#5C8A45', 1) + r(280 + pw - 2, 174, 1.8, 18, '#5C8A45', 1) : '') + (st.pond > 2 ? e(270, 195, 5, 2, '#F07F23') + p('M264 195L260 192V198z', '#F07F23') : '') + (has('bridge') ? e(284, 189, 5, 2, '#86B765') + e(262, 190, 4, 1.7, '#86B765') + c(284, 187.5, 2, '#F0B8C6') : ''), [226, 174, 98, 38]);
+  let gd = ''; for (let i = 0; i < Math.max(1, st.garden); i++) { gd += r(74, 184 + i * 9, 54, 5, '#7A5236', 2.5); if (st.garden) for (let j = 0; j < 5; j++) gd += c(79 + j * 11, 183 + i * 9, 3.4, ['#5F9A4E', '#D9652B', '#86B765', '#CB3F58'][i]); }
+  s += place('garden', gd, [66, 174, 70, 44]);
+  const hh = [18, 25, 32, 42, 50][st.study], win = night ? glow : '#B9D3DE'; let hs = r(248, 160 - hh, 46, hh, wall, 2) + p(`M240 ${162 - hh}L271 ${142 - hh}L302 ${162 - hh}z`, roof) + r(265, 146, 12, 14, wood, 1);
+  if (st.study > 0) hs += r(252, 143, 8, 8, win, 1) + r(282, 143, 8, 8, win, 1); if (st.study > 2) hs += r(252, 126, 8, 8, win, 1) + r(267, 126, 8, 8, win, 1) + r(282, 126, 8, 8, win, 1);
+  if (st.study > 1) hs = r(292, 134, 24, 26, wall, 2) + r(289, 130, 30, 6, roof, 2) + r(300, 142, 8, 8, win, 1) + hs; if (st.study > 3) hs += r(250, 111, 42, 3, wood);
+  s += place('study', hs, [240, 88, 82, 76]);
+  s += place('tree', treeArt(g.stage, g.fruit).replace('<svg class="tree"', '<svg class="tree" x="120" y="76" width="112" height="102"'), [136, 84, 80, 94]);
+  s += place('lamp', [[142, 206], [222, 209], [40, 178], [318, 178], [56, 199]].slice(0, st.lamp + 1).map(([x, yy]) => (w.lit ? `<circle class="glow" cx="${x}" cy="${yy - 21}" r="11" fill="#F6C75A" opacity=".35"/>` : '') + r(x - 1.5, yy - 17, 3, 19, '#5B4636') + r(x - 5, yy - 27, 10, 12, w.lit ? '#F6C75A' : '#D9D2C2', 3)).join(''), [130, 176, 24, 36]);
+  if (has('cat')) s += e(200, 176, 7, 4.5, '#33343A') + c(207, 171, 3.6, '#33343A') + p('M204 169L205 165L207 168zM207 168L209 165L210 169z', '#33343A') + '<path d="M193 176q-6-1-5-7" stroke="#33343A" stroke-width="2" fill="none" stroke-linecap="round"/>';
+  if (has('boat')) s += `<g class="bob">${p('M24 222H58L52 231H30z', wood)}${r(40, 204, 2, 18, wood)}${p('M43 205L56 219H43z', '#FFF8EA')}</g>`;
+  if (has('kite')) s += `<g class="drift">${p('M176 30L186 42L176 58L166 42z', '#3D55B8')}<path d="M176 58Q170 74 184 84" stroke="#FFF8EA" stroke-width="1" fill="none"/></g>`;
+  if (has('birds')) s += `<g class="drift" stroke="${night ? '#DDE3EA' : '#44566A'}" stroke-width="1.8" fill="none" stroke-linecap="round"><path d="M46 64q5-6 9 0q5-6 9 0"/><path d="M68 54q4-5 7 0q4-5 7 0"/></g>`;
+  return `<svg class="world" viewBox="0 0 360 240" role="group" aria-label="${L('Your island', '나의 섬')}">${s}</svg>`;
+}
+const xpLeft = w => w.need - w.xp;
+function worldCard() {
+  const w = worldState(), g = growth(), k = worldSel, P0 = PLACES[k], next = ARRIVALS.find(a => a[0] > w.lv);
+  let info;
+  if (k === 'tree') info = `<b>${L(P0.en, P0.ko)} · ${g.name}</b><span>${L('Grows with everything you log.', '기록할 때마다 자라요.')} ${g.stage < 5 ? L(`${g.next - g.pts} points to ${STAGES[g.stage + 1][1].toLowerCase()}.`, `${STAGES[g.stage + 1][2]}까지 ${g.next - g.pts}점.`) : ''}</span>`;
+  else { const st = w.st[k], to = P0.at[st]; info = `<b>${L(P0.en, P0.ko)} · ${st < 4 ? L(`stage ${st + 1} of 5`, `5단계 중 ${st + 1}단계`) : L('fully grown', '완성')}</b><span>${L(...P0.d)} ${to ? L(`Next stage: ${w.n[k]} of ${to} ${P0.by[0]}.`, `다음 단계: ${P0.by[1]} ${w.n[k]}/${to}.`) : ''}</span>`; }
+  const row = (en, ko, x) => `<div class="spread" style="font-size:13px; padding:5px 0"><span>${L(en, ko)} <span class="muted">+${XP[x]}</span></span><b class="num">${w.c[x]}</b></div>`;
+  return `<section class="card rise world-card"><div class="spread" style="align-items:flex-end"><div><div class="eyebrow">${L('Your world', '나의 세상')}</div><div class="h3" style="margin:2px 0 0">${L(`Level ${w.lv}`, `레벨 ${w.lv}`)}</div></div><span class="muted num" style="font-size:13px">${w.xp} / ${w.need} XP</span></div>
+    <div class="bar milestone" style="margin:10px 0 12px"><i data-w="${w.xp / w.need * 100}"></i></div>${worldArt(w, g)}
+    <div class="world-info" aria-live="polite">${info}</div>
+    ${next ? `<p class="muted world-next">${L(`Next arrival at level ${next[0]}: ${next[2].toLowerCase()}.`, `레벨 ${next[0]}에 새로 생겨요: ${next[3]}`)}</p>` : ''}
+    <details><summary>${L('How you earn XP', 'XP 얻는 방법')}</summary>${row('Workouts', '운동', 'workout')}${row('Weekly challenges', '주간 도전', 'challenge')}${row('2 L water days', '물 2L 달성일', 'water')}${row('10,000-step days', '1만 보 달성일', 'steps')}${row('Check-ins', '체크인', 'checkin')}${row('Days with food logged', '음식 기록한 날', 'food')}${row('To-dos, up to 10 a day', '할 일 (하루 10개까지)', 'todo')}</details></section>`;
+}
+function challengeCard() {
+  const w = worldState(), days = 7 - (today0().getDay() + 6) % 7;
+  return `<section class="card rise"><div class="spread"><h2 style="margin:0; font-size:18px">${L('This week\'s challenges', '이번 주 도전')}</h2><span class="muted" style="font-size:13px">${w.soon ? L('Start Monday', '월요일 시작') : L(days === 1 ? 'Last day' : `${days} days left`, days === 1 ? '마지막 날' : `${days}일 남음`)}</span></div>
+    ${w.week.map(c => `<div style="margin-top:14px"><div class="spread" style="font-size:14px"><span>${c.name}</span><span class="muted num" style="flex:none">${c.got ? L('Done, +50 XP', '완료, +50 XP') : `${c.n} / ${c.goal}`}</span></div><div class="bar milestone" style="margin-top:7px"><i data-w="${c.n / c.goal * 100}"></i></div></div>`).join('')}</section>`;
+}
+/* a toast the first time you reach a level or finish a challenge; what you already had is collected quietly */
+function checkWorld() {
+  if (LIVE && !Store.s.hist) return;
+  const w = worldState(), mon = iso(mondayOf(today0())), won = w.soon ? [] : w.week.filter(c => c.got).map(c => mon + c.k); let seen = null;
+  try { seen = JSON.parse(localStorage.getItem('ilsang.world')); } catch (e) {}
+  const up = seen && w.lv > seen.lv, fresh = seen ? w.week.filter(c => c.got && !w.soon && !seen.won.includes(mon + c.k)) : [];
+  if (seen && !up && !fresh.length) return;
+  try { localStorage.setItem('ilsang.world', JSON.stringify({ lv: Math.max(w.lv, seen ? seen.lv : 0), won: [...new Set([...(seen ? seen.won.filter(x => x.startsWith(mon)) : []), ...won])] })); } catch (e) {}
+  const a = up && ARRIVALS.filter(x => x[0] > seen.lv && x[0] <= w.lv).pop(), msg = [];
+  if (fresh.length) msg.push(L(`Challenge done: ${fresh.map(c => c.name).join(', ')}.`, `도전 완료: ${fresh.map(c => c.name).join(', ')}.`));
+  if (up) msg.push(a ? L(`Level ${w.lv}! ${a[2]} came to your island.`, `레벨 ${w.lv}! 섬에 새로 생겼어요: ${a[3]}`) : L(`Level ${w.lv}!`, `레벨 ${w.lv}!`));
+  if (msg.length) setTimeout(() => toast(msg.join(' ')), 1600);
+}
 function treeCard() {
   const g = growth(), row = (en, ko, k) => `<div class="spread" style="font-size:13px; padding:5px 0"><span>${L(en, ko)} <span class="muted">+${PTS[k]}</span></span><b class="num">${g.c[k]}</b></div>`;
   return `<section class="card rise"><div class="grow"><div>${treeArt(g.stage, g.fruit, g.name)}</div><div><div class="eyebrow">${L('Your persimmon tree', '나의 감나무')}</div><div class="h3">${g.name}</div><p class="muted" style="font-size:13px; line-height:1.45; margin:0">${g.stage === 5 ? L(`${g.fruit} ${g.fruit === 1 ? 'persimmon' : 'persimmons'} so far. It waits when you\'re busy and never wilts.`, `지금까지 감 ${g.fruit}개. 바쁠 땐 기다려 주고, 시들지 않아요.`) : L('It grows with everything you log. It waits when you\'re busy and never wilts.', '기록할 때마다 자라요. 바쁠 땐 기다려 주고, 시들지 않아요.')}</p></div></div>
@@ -1808,7 +1959,7 @@ const DETAIL = {
   water: () => [L('Water', '물'), L('Today', '오늘'), () => waterCard(0)],
   food: () => [L('Food', '음식'), L('Today', '오늘'), () => foodCard(0)],
   steps: () => [L('Steps', '걸음 수'), L('Today', '오늘'), () => stepsCard(0) + journeyCard()],
-  tree: () => [L('Streak and stamps', '연속 기록과 스탬프'), L('What you\'ve grown', '지금까지 키운 것'), () => treeCard() + streakCard() + todayParts().kpis + stampsCard()],
+  tree: () => [L('Levels, streak and stamps', '레벨, 연속 기록, 스탬프'), L('Your world', '나의 세상'), () => worldCard() + challengeCard() + streakCard() + treeCard() + journeyCard() + todayParts().kpis + stampsCard()],
   ready: () => [L('Check-in', '체크인'), L('How you slept', '수면 상태'), () => todayParts().readyCard],
   session: () => [L('Workout', '운동'), L('Today', '오늘'), () => todayParts().sessCard],
   approvals: () => [L('This week', '이번 주'), L('Needs your OK', '승인 필요'), () => todayParts().approvals || `<p class="muted">${L('All set. Nothing to approve.', '승인할 운동이 없어요.')}</p>`],
@@ -1832,7 +1983,7 @@ function stepsTile() {
 }
 function treeTile() {
   const g = growth(), n = checkinStreak();
-  return `<div class="tile t-tree"><button class="tile-open" data-act="detail" data-k="tree" aria-label="${L('Open streak, tree and stamps', '연속 기록, 감나무, 스탬프 보기')}"></button><div class="eyebrow">${L('Streak', '연속')}</div><div class="v num">${n}<small> ${L(n === 1 ? 'day' : 'days', '일')}</small></div><div class="s">${g.name}<br>${L(`${stampList().filter(x => x.got).length} stamps`, `스탬프 ${stampList().filter(x => x.got).length}개`)}</div><div class="pic">${treeArt(g.stage, g.fruit)}</div></div>`;
+  return `<div class="tile t-tree"><button class="tile-open" data-act="detail" data-k="tree" aria-label="${L('Open your world, streak and stamps', '나의 세상, 연속 기록, 스탬프 보기')}"></button><div class="eyebrow">${L('Streak', '연속')}</div><div class="v num">${n}<small> ${L(n === 1 ? 'day' : 'days', '일')}</small></div><div class="s">${L(`Level ${worldState().lv}`, `레벨 ${worldState().lv}`)}<br>${L(`${stampList().filter(x => x.got).length} stamps`, `스탬프 ${stampList().filter(x => x.got).length}개`)}</div><div class="pic">${treeArt(g.stage, g.fruit)}</div></div>`;
 }
 const mealOf = slot => Store.s.meals.find(m => m.day === iso(today0()) && m.slot === slot);
 const ateSlot = slot => Store.s.foods.some(f => f.date === iso(today0()) && f.slot === slot);
@@ -2201,7 +2352,7 @@ function renderProgress() {
 /* ---------- plan: calendar + to-dos ---------- */
 const COLORS = ['#3D55B8', '#2F87B8', '#2E8F88', '#3E9A62', '#8562BC', '#CB3F58', '#D94596', '#D9652B', '#C07A08', '#6B7280'];
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-let pl = { d: null, view: 'week', at: null, text: '', cal: true, busy: '', stale: false };
+let pl = { d: null, at: null, text: '', cal: true, busy: '', stale: false };
 const plDay = () => pl.d || iso(today0());
 const lists = () => Store.s.lists.filter(l => !l.off);
 const listOf = id => Store.s.lists.find(l => l.id === id) || Store.s.lists[0] || { id: '', name: 'To-do', ko: '할 일', color: '#6B7280' };
@@ -2275,14 +2426,14 @@ function todoRow(t) {
   return `<div class="td ${done ? 'ok' : ''}"><button class="ck" data-act="pl-tick" data-id="${esc(t.id)}" aria-pressed="${done}" aria-label="${esc(t.title)}"><span>${I.check}</span></button><button class="tt" data-act="pl-edit" data-id="${esc(t.id)}">${esc(t.title)}</button>${r || t.ev ? `<span class="r num">${t.ev ? I.cal : ''}${r}</span>` : ''}</div>`;
 }
 function calendarCard(d, idx) {
-  const month = pl.view === 'month', cur = fromIso(pl.at || d), first = month ? sundayOf(new Date(cur.getFullYear(), cur.getMonth(), 1)) : sundayOf(cur), ti = iso(today0());
-  let days = [...Array(month ? 42 : 7)].map((_, i) => addDays(first, i));
-  if (month && days[35].getMonth() !== cur.getMonth()) days = days.slice(0, 35);
-  const oldest = iso(addDays(today0(), -95)), mid = month ? cur : days[3];
+  const cur = fromIso(pl.at || d), first = sundayOf(new Date(cur.getFullYear(), cur.getMonth(), 1)), ti = iso(today0()), away = d !== ti || iso(cur).slice(0, 7) !== ti.slice(0, 7);
+  let days = [...Array(42)].map((_, i) => addDays(first, i));
+  if (days[35].getMonth() !== cur.getMonth()) days = days.slice(0, 35);
+  const oldest = iso(addDays(today0(), -95));
   return `<section class="card rise" style="padding:16px 14px" aria-label="${L('Calendar', '캘린더')}">
-    <div class="spread" style="margin:0 4px 12px"><button class="link" style="font-size:15px" data-act="pl-view" aria-expanded="${month}">${L(`${MON[mid.getMonth()]} ${mid.getFullYear()}`, `${mid.getFullYear()}년 ${mid.getMonth() + 1}월`)} <span class="muted" style="font-size:12px">${month ? L('Show week', '주 보기') : L('Show month', '월 보기')}</span></button>
+    <div class="spread" style="margin:0 4px 12px"><div class="row" style="gap:10px; align-items:baseline"><b style="font-size:15px; font-weight:500">${L(`${MON[cur.getMonth()]} ${cur.getFullYear()}`, `${cur.getFullYear()}년 ${cur.getMonth() + 1}월`)}</b>${away ? `<button class="link" style="font-size:13px" data-act="pl-today">${L('Today', '오늘')}</button>` : ''}</div>
       <div class="cal-nav"><button data-act="pl-nav" data-d="-1" ${iso(days[0]) <= oldest ? 'disabled' : ''} aria-label="${L('Earlier', '이전')}">${I.arrow.replace('<svg', '<svg style="transform:scaleX(-1)"')}</button><button data-act="pl-nav" data-d="1" aria-label="${L('Later', '다음')}">${I.arrow}</button></div></div>
-    <div class="cal7">${[0, 1, 2, 3, 4, 5, 6].map(i => `<span>${L(DOW_EN[i].slice(0, 1), DOW_KO[i])}</span>`).join('')}${days.map(x => { const di = iso(x), s = dayStats(di, idx); return `<button class="pday ${di === ti ? 'now' : ''} ${month && x.getMonth() !== cur.getMonth() ? 'out' : ''}" data-act="pl-day" data-d="${di}" aria-pressed="${di === d}" aria-label="${dowLong(x)} ${mdate(x)}, ${s.n ? s.left ? L(`${s.left} left`, `${s.left}개 남음`) : L('all done', '모두 완료') : L('nothing planned', '할 일 없음')}">${dayRing(s)}<span class="n num">${x.getDate()}</span></button>`; }).join('')}</div></section>`;
+    <div class="cal7">${[0, 1, 2, 3, 4, 5, 6].map(i => `<span>${L(DOW_EN[i].slice(0, 1), DOW_KO[i])}</span>`).join('')}${days.map(x => { const di = iso(x), s = dayStats(di, idx); return `<button class="pday ${di === ti ? 'now' : ''} ${x.getMonth() !== cur.getMonth() ? 'out' : ''}" data-act="pl-day" data-d="${di}" aria-pressed="${di === d}" aria-label="${dowLong(x)} ${mdate(x)}, ${s.n ? s.left ? L(`${s.left} left`, `${s.left}개 남음`) : L('all done', '모두 완료') : L('nothing planned', '할 일 없음')}">${dayRing(s)}<span class="n num">${x.getDate()}</span></button>`; }).join('')}</div></section>`;
 }
 const earlier = idx => { const ti = iso(today0()), from = iso(addDays(today0(), -14)); return Store.s.todos.filter(t => t.st === 'open' && !t.rid && !t.ev && t.date < ti && t.date >= from); };
 function renderPlan() {
@@ -2418,8 +2569,8 @@ function openList() {
 const leSync = () => { if ($('#le-n')) { le.name = $('#le-n').value.trim(); le.ko = $('#le-k').value.trim(); } };
 const leOut = () => { const { isNew, ...l } = le; return { ...l, name: l.name || l.ko, ko: l.ko || l.name }; };
 const PLAN_ACTS = {
-  'pl-view': () => { pl.view = pl.view === 'week' ? 'month' : 'week'; pl.at = null; render(); },
-  'pl-nav': el => { const c = fromIso(pl.at || plDay()), n = +el.dataset.d; pl.at = iso(pl.view === 'month' ? new Date(c.getFullYear(), c.getMonth() + n, 1) : addDays(c, 7 * n)); if (pl.view === 'week') { pl.d = pl.at; } render(); },
+  'pl-today': () => { pl.d = pl.at = null; render(); },
+  'pl-nav': el => { const c = fromIso(pl.at || plDay()); pl.at = iso(new Date(c.getFullYear(), c.getMonth() + +el.dataset.d, 1)); render(); },
   'pl-day': el => { pl.d = el.dataset.d === iso(today0()) ? null : el.dataset.d; pl.at = null; render(); },
   'pl-tick': el => { const t = Todo.find(el.dataset.id); if (!t) return; const done = t.st === 'done';
     if (t.self) return toast(L(`Ticked from your ${t.auto === 'protein' ? 'food log' : 'workout log'}`, `${t.auto === 'protein' ? '식사' : '운동'} 기록에서 자동으로 완료됐어요`));
@@ -2511,7 +2662,7 @@ function render(scrollTop) {
   el.innerHTML = resumeBar() + { today: renderToday, plan: renderPlan, train: renderTrain, eat: renderEat, progress: renderProgress }[route]();
   renderNav();
   if (scrollTop) window.scrollTo({ top: 0 });
-  animateIn(el); refreshDetail(); checkStamps();
+  animateIn(el); refreshDetail(); checkStamps(); checkWorld();
   if (route === 'today') lastWaterMl = waterStats(iso(today0())).water;
 }
 /* swap one card in place (no full re-render, no fade-in), then animate its bars and bottle */
@@ -2523,7 +2674,7 @@ function swapCard(sel, html) {
 function refreshFluids() {
   if (route !== 'today' || !$('#screen .t-water')) return render();
   swapCard('#screen .t-water', waterTile()); swapCard('#screen .t-food', foodTile()); swapCard('#screen .t-tree', treeTile());
-  refreshDetail(); checkStamps();
+  refreshDetail(); checkStamps(); checkWorld();
   lastWaterMl = waterStats(iso(today0())).water;
 }
 function go(to) { if (to === route) return; route = to; if (to === 'plan') { pl.d = pl.at = null; } try { history.replaceState(null, '', '#' + to); } catch (e) {} render(true); }
@@ -2788,6 +2939,7 @@ const H = {
   undo: el => { Api.setPlanStatus(el.dataset.id, 'proposed'); render(); },
   move: el => openMove(el.dataset.id),
   detail: el => openDetail(el.dataset.k),
+  'world-pick': el => { worldSel = el.dataset.k; const old = $('.world-card'), t = document.createElement('div'); t.innerHTML = worldCard(); const n = t.firstElementChild; n.classList.remove('rise'); n.querySelector('details').open = old.querySelector('details').open; n.querySelectorAll('.bar > i[data-w]').forEach(b => b.style.width = b.dataset.w + '%'); old.replaceWith(n); const f = n.querySelector(`.pl[data-k="${worldSel}"]`); if (f) f.focus({ preventScroll: true }); },
   newhome: openNewHome,
   reminders: openReminders,
   'rem-tog': el => { saveRem({ [el.dataset.k]: !remNow()[el.dataset.k] }); openReminders(); },
@@ -2896,7 +3048,7 @@ document.addEventListener('submit', e => {
   closeSheet(); render(); const rd = readiness(Api.checkinFor(ciDraft.date));
   toast(rd.light ? L(`Saved · light day today (${rd.reason})`, `저장됨 · 오늘은 가볍게 (${rd.reason})`) : L(`Saved · readiness ${rd.score}, full session`, `저장됨 · 준비도 ${rd.score}, 정상 강도`));
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#layer .sheet')) closeSheet(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#layer .sheet')) closeSheet(); else if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('.world .pl')) { e.preventDefault(); e.target.closest('.pl').dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyPrefs);
 
 /* ---------- boot ---------- */
