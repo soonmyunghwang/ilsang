@@ -776,6 +776,7 @@ main{min-width:0}
   *, *::before, *::after{animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important}
   .chart .draw{stroke-dashoffset:0}
 }
+.fitem .mini-step span{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -1105,18 +1106,61 @@ const FOODS = [
   F('trailmix', 'Trail mix', '트레일 믹스', '1/4 cup', '1/4컵', 175, 5, 'nuts snack'),
   F('croissant', 'Croissant', '크루아상', '1 piece', '1개', 270, 5, 'pastry bakery'),
   F('donut', 'Donut', '도넛', '1 piece', '1개', 260, 3, 'dessert dunkin'),
+  // more everyday foods, so descriptions rarely need a lookup
+  F('coffee', 'Coffee, black', '아메리카노', '1 cup', '1잔', 5, 0, 'americano iced cold brew espresso 커피'),
+  F('teacup', 'Tea, unsweetened', '차', '1 cup', '1잔', 2, 0, 'green black herbal matcha 녹차 홍차'), F('sojug', 'Soju', '소주', '1 bottle', '1병', 530, 0, '참이슬'),
+  F('oatlatte', 'Oat milk latte', '오트 라떼', '16 oz', '1잔', 210, 4, 'coffee'),
+  F('oj', 'Orange juice', '오렌지 주스', '1 cup', '1컵', 110, 2, 'oj'),
+  F('sodacan', 'Soda', '탄산음료', '12 oz can', '1캔', 150, 0, 'coke cola pepsi sprite 콜라 사이다'),
+  F('smoothie', 'Fruit smoothie', '과일 스무디', '16 oz', '1잔', 280, 5, 'acai juice'),
+  F('boba', 'Milk tea with boba', '버블티', '16 oz', '1잔', 380, 3, 'bubble tea'),
+  F('beerg', 'Beer', '맥주', '12 oz', '1캔', 150, 2, 'ipa lager'), F('winegl', 'Wine', '와인', '5 oz', '1잔', 125, 0, 'red white rose'),
+  F('orange', 'Orange', '오렌지', '1 medium', '1개', 65, 1, 'clementine mandarin 귤'), F('grapes', 'Grapes', '포도', '1 cup', '1컵', 105, 1, 'fruit'),
+  F('berries', 'Mixed berries', '베리', '1 cup', '1컵', 75, 1, 'strawberries strawberry blueberries blueberry raspberries 딸기 블루베리 fruit'), F('mango', 'Mango', '망고', '1 cup', '1컵', 100, 1, 'fruit'),
+  F('pineapple', 'Pineapple', '파인애플', '1 cup', '1컵', 80, 1, 'fruit'), F('melon', 'Watermelon', '수박', '2 cups', '2컵', 90, 2, 'melon cantaloupe fruit'), F('pear', 'Pear', '배', '1 medium', '1개', 100, 1, 'fruit peach'),
+  F('avocado', 'Avocado', '아보카도', '1/2 medium', '1/2개', 160, 2, 'avo'), F('hummus', 'Hummus', '후무스', '4 tbsp', '4큰술', 140, 5, ''), F('guac', 'Guacamole', '과카몰리', '1/4 cup', '1/4컵', 100, 1, 'guac'),
+  F('granolac', 'Granola', '그래놀라', '1/2 cup', '1/2컵', 240, 6, ''), F('cereal', 'Cereal with milk', '시리얼 + 우유', '1 bowl', '1그릇', 270, 9, 'cheerios'), F('pancakes', 'Pancakes with syrup', '팬케이크', '3 pancakes', '3장', 520, 10, ''),
+  F('waffle', 'Waffle', '와플', '1 waffle', '1개', 290, 6, ''), F('frtoast', 'French toast', '프렌치 토스트', '2 slices', '2장', 360, 13, ''), F('muffin', 'Muffin', '머핀', '1 large', '1개', 420, 6, 'blueberry'),
+  F('bagel', 'Bagel, plain', '베이글', '1 bagel', '1개', 280, 11, ''), F('engmuf', 'English muffin', '잉글리시 머핀', '1 muffin', '1개', 130, 5, ''), F('bread', 'Bread', '식빵', '1 slice', '1장', 90, 3, 'white sourdough 빵'),
+  F('omelet', 'Cheese omelet', '치즈 오믈렛', '3 eggs', '1개', 360, 25, 'omelette'), F('eggw', 'Egg whites', '계란 흰자', '1/2 cup', '1/2컵', 60, 13, ''), F('bacon', 'Bacon', '베이컨', '3 slices', '3줄', 130, 9, ''), F('sausage', 'Breakfast sausage', '소시지', '2 links', '2개', 180, 9, 'sausages'),
+  F('hashb', 'Hash browns', '해시브라운', '1 cup', '1컵', 300, 3, 'home fries'), F('eggsand', 'Egg sandwich', '에그 샌드위치', '1 sandwich', '1개', 380, 17, 'egg cheese'), F('bfburrito', 'Breakfast burrito', '브렉퍼스트 부리또', '1 burrito', '1개', 550, 24, ''),
+  F('gbeef', 'Ground beef', '다진 소고기', '4 oz cooked', '113g', 280, 29, 'hamburger meat'), F('porkchop', 'Pork chop', '돼지고기 안심', '6 oz cooked', '170g', 340, 44, 'pork loin tenderloin'), F('ribeye', 'Ribeye steak', '립아이', '8 oz cooked', '227g', 620, 54, ''),
+  F('beef', 'Beef', '소고기', '4 oz cooked', '113g', 270, 30, ''), F('turkbr', 'Turkey slices', '칠면조 슬라이스', '3 oz', '85g', 90, 16, 'deli breast'), F('hamsl', 'Ham', '햄', '3 oz', '85g', 100, 15, 'deli'), F('lamb', 'Lamb', '양고기', '4 oz cooked', '113g', 330, 28, ''),
+  F('rotis', 'Rotisserie chicken', '로티세리 치킨', '6 oz', '170g', 340, 45, ''), F('grchicken', 'Grilled chicken', '그릴드 치킨', '6 oz cooked', '170g', 280, 52, 'chicken'), F('frchicken', 'Fried chicken', '프라이드 치킨', '2 pieces', '2조각', 520, 38, 'popeyes kfc drumstick tenders'), F('wings', 'Chicken wings', '치킨 윙', '6 wings', '6개', 480, 40, 'buffalo'),
+  F('whitef', 'White fish', '흰살 생선', '6 oz cooked', '170g', 180, 38, 'cod tilapia halibut sole fish 생선'), F('tunast', 'Tuna steak', '참치 스테이크', '6 oz cooked', '170g', 220, 48, 'ahi'), F('mackerel', 'Mackerel, grilled', '고등어구이', '1 fillet', '1토막', 290, 27, 'fish'),
+  F('meatb', 'Meatballs', '미트볼', '4 meatballs', '4개', 280, 18, ''), F('tempeh', 'Tempeh', '템페', '3 oz', '85g', 165, 17, ''), F('edamame', 'Edamame', '에다마메', '1 cup', '1컵', 190, 18, 'soybeans'),
+  F('beans', 'Beans', '콩', '1/2 cup', '1/2컵', 115, 7, 'black pinto kidney chickpeas garbanzo'), F('lentils', 'Lentils', '렌틸콩', '1 cup cooked', '1컵', 230, 18, 'dal daal'), F('quinoa', 'Quinoa', '퀴노아', '1 cup cooked', '1컵', 220, 8, ''), F('couscous', 'Couscous', '쿠스쿠스', '1 cup cooked', '1컵', 175, 6, ''),
+  F('noodles', 'Noodles, plain', '국수 (면)', '1 cup cooked', '1컵', 200, 7, 'udon soba'), F('fries', 'French fries', '감자튀김', '1 medium', '1개', 370, 4, 'fries'), F('mashed', 'Mashed potatoes', '으깬 감자', '1 cup', '1컵', 235, 4, 'potato'), F('corn', 'Corn', '옥수수', '1 ear', '1개', 100, 3, ''),
+  F('veg', 'Cooked vegetables', '익힌 채소', '1 cup', '1컵', 70, 3, 'veggies vegetable green beans spinach carrots asparagus brussels sprouts cauliflower zucchini 채소 나물'), F('salgrn', 'Salad greens, no dressing', '샐러드 채소', '2 cups', '2컵', 20, 2, 'lettuce spinach kale arugula'), F('eggpl', 'Eggplant', '가지', '1 cup', '1컵', 90, 1, ''),
+  F('cheese', 'Cheese', '치즈', '1 oz', '1장', 110, 7, 'cheddar mozzarella parmesan feta slice'), F('crcheese', 'Cream cheese', '크림치즈', '2 tbsp', '2큰술', 100, 2, ''), F('butter', 'Butter', '버터', '1 tbsp', '1큰술', 100, 0, ''), F('oil', 'Olive oil', '올리브유', '1 tbsp', '1큰술', 120, 0, 'oil'), F('mayo', 'Mayonnaise', '마요네즈', '1 tbsp', '1큰술', 95, 0, 'mayo'), F('jam', 'Jam or honey', '잼 · 꿀', '1 tbsp', '1큰술', 55, 0, 'jelly honey syrup'),
+  F('hburger', 'Hamburger', '햄버거', '1 burger', '1개', 480, 27, 'burger'), F('chburger', 'Cheeseburger', '치즈버거', '1 burger', '1개', 560, 31, 'burger shake shack'), F('hotdog', 'Hot dog', '핫도그', '1 with bun', '1개', 300, 11, ''), F('chsand', 'Chicken sandwich', '치킨 샌드위치', '1 sandwich', '1개', 520, 30, 'crispy chick-fil-a popeyes spicy'), F('grcheese', 'Grilled cheese', '그릴드 치즈', '1 sandwich', '1개', 440, 17, ''),
+  F('blt', 'BLT sandwich', 'BLT 샌드위치', '1 sandwich', '1개', 480, 19, ''), F('hamch', 'Ham and cheese sandwich', '햄 치즈 샌드위치', '1 sandwich', '1개', 420, 25, ''), F('tunasand', 'Tuna sandwich', '참치 샌드위치', '1 sandwich', '1개', 450, 27, 'tuna salad melt'), F('pbj', 'Peanut butter and jelly sandwich', '땅콩버터 잼 샌드위치', '1 sandwich', '1개', 400, 13, 'pbj'), F('italsub', 'Italian sub', '이탈리안 샌드위치', '1 sandwich', '1개', 750, 36, 'hero hoagie subway'), F('sandwich', 'Sandwich', '샌드위치', '1 sandwich', '1개', 450, 24, ''),
+  F('mac', 'Mac and cheese', '맥앤치즈', '1 1/2 cups', '1그릇', 560, 22, 'macaroni'), F('alfredo', 'Fettuccine alfredo', '알프레도 파스타', '1 plate', '1접시', 900, 26, 'chicken creamy pasta'), F('bolog', 'Spaghetti bolognese', '볼로네제 파스타', '1 plate', '1접시', 680, 32, 'meat sauce pasta'), F('carbon', 'Carbonara', '까르보나라', '1 plate', '1접시', 780, 30, 'pasta'), F('pesto', 'Pasta with pesto', '페스토 파스타', '1 plate', '1접시', 720, 20, ''), F('gnocchi', 'Gnocchi', '뇨끼', '1 plate', '1접시', 600, 15, ''), F('risotto', 'Risotto', '리조또', '1 plate', '1접시', 620, 16, ''),
+  F('fishch', 'Fish and chips', '피시 앤 칩스', '1 plate', '1접시', 850, 34, ''), F('ricebean', 'Rice and beans', '라이스 앤 빈', '1 plate', '1접시', 400, 14, ''), F('chili', 'Chili', '칠리', '1 bowl', '1그릇', 380, 27, 'con carne'), F('chsoup', 'Chicken noodle soup', '치킨 누들 수프', '1 bowl', '1그릇', 180, 13, 'soup'), F('tomsoup', 'Tomato soup', '토마토 수프', '1 bowl', '1그릇', 200, 4, 'vegetable soup lentil'),
+  F('padthai', 'Pad thai', '팟타이', '1 plate', '1접시', 850, 32, 'thai noodles'), F('thaicurry', 'Thai curry with rice', '태국 커리 + 밥', '1 plate', '1접시', 780, 30, 'green red'), F('tikka', 'Chicken tikka masala with rice', '치킨 티카 마살라 + 밥', '1 plate', '1접시', 850, 42, 'indian curry butter chicken'), F('naan', 'Naan', '난', '1 piece', '1장', 260, 9, ''), F('samosa', 'Samosa', '사모사', '2 pieces', '2개', 280, 6, ''),
+  F('kungpao', 'Kung pao chicken with rice', '쿵파오 치킨 + 밥', '1 plate', '1접시', 850, 42, 'chinese'), F('eggroll', 'Egg roll', '에그롤', '1 roll', '1개', 200, 7, 'spring roll'), F('springr', 'Summer rolls', '월남쌈', '2 rolls', '2개', 200, 9, 'vietnamese'), F('bao', 'Pork bun', '찐빵 · 바오', '2 buns', '2개', 400, 16, 'bao char siu xiaolongbao'), F('malat', 'Malatang', '마라탕', '1 bowl', '1그릇', 750, 35, 'mala hot pot'),
+  F('tonkatsu', 'Tonkatsu with rice', '돈까스 + 밥', '1 plate', '1접시', 900, 38, 'katsu pork cutlet'), F('udon', 'Udon soup', '우동', '1 bowl', '1그릇', 450, 15, 'noodle'), F('soba', 'Soba', '소바', '1 bowl', '1그릇', 400, 15, 'buckwheat'), F('nigiri', 'Sushi, nigiri', '초밥', '8 pieces', '8개', 450, 26, 'sushi'), F('unagi', 'Unagi don', '장어덮밥', '1 bowl', '1그릇', 750, 30, 'eel'),
+  F('gyeranjj', 'Steamed egg', '계란찜', '1 bowl', '1그릇', 150, 12, 'gyeranjjim'), F('gyeranmari', 'Rolled omelet', '계란말이', '4 pieces', '4조각', 200, 14, ''), F('kimchi', 'Kimchi', '김치', '1/2 cup', '1/2컵', 15, 1, ''), F('doenjang', 'Doenjang jjigae with rice', '된장찌개 + 밥', '1 serving', '1인분', 480, 22, 'soybean stew'), F('budae', 'Budae jjigae with rice', '부대찌개 + 밥', '1 serving', '1인분', 850, 32, 'army stew'), F('jeyuk', 'Jeyuk bokkeum with rice', '제육볶음 + 밥', '1 plate', '1접시', 820, 38, 'spicy pork'), F('samgye', 'Samgyetang', '삼계탕', '1 bowl', '1그릇', 900, 65, 'ginseng chicken soup'), F('seolleong', 'Seolleongtang with rice', '설렁탕 + 밥', '1 bowl', '1그릇', 550, 32, 'gomtang ox bone 곰탕 국밥 순대국'), F('kalguksu', 'Kalguksu', '칼국수', '1 bowl', '1그릇', 550, 20, 'noodle soup 수제비'), F('miyeok', 'Miyeokguk', '미역국', '1 bowl', '1그릇', 120, 9, 'seaweed soup'), F('pajeon', 'Korean pancake', '파전', '1/2 pancake', '반 장', 400, 13, 'pajeon jeon 김치전 부침개'), F('galbi', 'Galbi', '갈비', '1 serving', '1인분', 600, 40, 'short ribs korean bbq'), F('bossam', 'Bossam', '보쌈', '1 serving', '1인분', 600, 42, 'jokbal 족발'), F('jjamp', 'Jjamppong', '짬뽕', '1 bowl', '1그릇', 750, 35, 'spicy seafood noodle'), F('tangsu', 'Tangsuyuk', '탕수육', '1 serving', '1인분', 650, 25, 'sweet sour pork'), F('omurice', 'Omurice', '오므라이스', '1 plate', '1접시', 750, 24, ''), F('bibimmyeon', 'Bibim noodles', '비빔면', '1 pack', '1봉', 530, 11, '비빔국수'), F('hotbar', 'Corn dog', '핫도그 (한국식)', '1 piece', '1개', 380, 12, 'korean'),
+  F('taco', 'Beef taco', '소고기 타코', '1 taco', '1개', 210, 12, 'tacos carnitas al pastor fish'), F('nachos', 'Nachos', '나초', '1 plate', '1접시', 900, 30, ''), F('enchil', 'Enchiladas', '엔칠라다', '2 enchiladas', '2개', 620, 32, ''), F('fajita', 'Chicken fajitas', '치킨 파히타', '1 plate', '1접시', 750, 45, ''), F('beefbur', 'Beef burrito', '소고기 부리또', '1 burrito', '1개', 950, 42, 'steak'), F('salsa', 'Salsa', '살사', '1/4 cup', '1/4컵', 20, 1, ''),
+  F('falafel', 'Falafel wrap', '팔라펠 랩', '1 wrap', '1개', 600, 18, ''), F('gyro', 'Gyro', '자이로', '1 gyro', '1개', 680, 32, 'lamb pita'), F('greeksal', 'Greek salad', '그릭 샐러드', '1 bowl', '1그릇', 350, 9, ''), F('cobb', 'Cobb salad', '콥 샐러드', '1 bowl', '1그릇', 650, 42, 'chicken'), F('paella', 'Paella', '파에야', '1 plate', '1접시', 700, 35, 'seafood rice'),
+  F('choc', 'Chocolate', '초콜릿', '1 oz', '30g', 155, 2, 'candy bar'), F('cake', 'Cake', '케이크', '1 slice', '1조각', 400, 5, 'cheesecake birthday tiramisu'), F('pie', 'Pie', '파이', '1 slice', '1조각', 400, 4, 'apple pumpkin pecan'), F('brownie', 'Brownie', '브라우니', '1 piece', '1개', 280, 4, ''), F('popcorn', 'Popcorn', '팝콘', '3 cups', '3컵', 160, 3, ''), F('pretzel', 'Pretzels', '프레첼', '1 oz', '30g', 110, 3, ''), F('crackers', 'Crackers', '크래커', '6 crackers', '6개', 100, 2, ''), F('nuts', 'Mixed nuts', '견과류', '1 oz (a handful)', '한 줌', 175, 5, 'cashews peanuts walnuts pistachios nut'), F('ricecake', 'Rice cakes', '쌀과자', '2 cakes', '2개', 70, 1, 'mochi'), F('muscle', 'Bottled protein drink', '프로틴 음료', '14 oz bottle', '1병', 200, 32, 'fairlife core power premier muscle milk'), F('yogfl', 'Flavored yogurt', '요거트', '1 cup', '1컵', 200, 9, 'yogurt fruit'),
 ];
 const myFoods = () => (Store.s.myMeals || []).map(m => ({ id: 'my:' + m.id, en: m.name, ko: m.ko || m.name, sv: L('1 serving · my meal', '1인분 · 내 메뉴'), svk: '1인분 · 내 메뉴', kcal: m.kcal, p: m.p, tags: 'my meal favorite 내 메뉴' }));
 const food = id => FOODS.find(f => f.id === id) || myFoods().find(f => f.id === id);
+const wordIn = (h, t) => { const i = h.search(new RegExp('(^|[^a-z0-9])' + (t.length > 3 ? t.replace(/s$/, '') : t).replace(/[^a-z0-9]/g, '.'))); return i >= 0; };
+/* words match from their start, so "tea" isn't "steak"; best name match first */
+const PLAIN = { rice: 'rice', 밥: 'rice', chicken: 'grchicken', bread: 'bread', pasta: 'pasta', tea: 'teacup', coffee: 'coffee', 커피: 'coffee', potatoes: 'potato', potato: 'potato', pizza: 'pizzach', yogurt: 'yogfl', cheese: 'cheese', beans: 'beans', salad: 'salad', steak: 'steak', soup: 'chsoup', turkey: 'turkbr', eggs: 'egg2', egg: 'egg2' }; // what a bare word usually means
 function searchFoods(q) {
   q = q.trim().toLowerCase();
   if (!q) return [];
-  const toks = q.split(/\s+/);
-  return [...myFoods(), ...FOODS].map(f => {
-    const hay = `${f.en} ${f.ko} ${f.tags}`.toLowerCase();
-    if (!toks.every(t => hay.includes(t))) return null;
-    return { f, score: (f.en.toLowerCase().startsWith(q) || f.ko.startsWith(q) ? 0 : 1) };
+  const toks = q.split(/\s+/), all = [...myFoods(), ...FOODS], ko = t => /[^\x00-\x7f]/.test(t);
+  const find = test => all.map(f => {
+    const en = f.en.toLowerCase(), hay = `${en} ${f.ko} ${f.tags}`.toLowerCase();
+    if (!toks.every(t => ko(t) ? hay.includes(t) : test(hay, t))) return null;
+    const one = q.replace(/s$/, ''), first = en.split(',')[0];
+    return { f, score: f.id === PLAIN[q] ? -1 : first === q || first.replace(/s$/, '') === one || f.ko === q ? 0 : en.startsWith(one) || f.ko.startsWith(q) ? 1 : toks.every(t => ko(t) ? f.ko.includes(t) : wordIn(en, t)) ? 2 : 3 };
   }).filter(Boolean).sort((a, b) => a.score - b.score).slice(0, 8).map(x => x.f);
+  const r = find(wordIn); return r.length ? r : find((h, t) => t.length > 3 && h.includes(t));
 }
 const QUICK_FOODS = ['egg2', 'chbreast', 'rice', 'gyog', 'chipbowl', 'pizzach', 'bibimbap', 'halal'];
 
@@ -1878,7 +1922,7 @@ function openFood(slot) {
     <div class="ai-box">
       <label class="lab" for="ai-text">${L('Describe what you ate', '먹은 것을 말해 주세요')}</label>
       <textarea id="ai-text" class="input" rows="2" placeholder="${L('e.g. 200g chicken thigh, 1 cup rice and 2 eggs', '예: 비빔밥이랑 계란 2개')}">${esc(plate.ai || '')}</textarea>
-      <div class="row" style="gap:10px; margin-top:8px"><button class="btn btn-sm btn-ink" data-act="ai-est" ${plate.busy ? 'disabled style="opacity:.6"' : ''}>${plate.busy ? L('Estimating…', '계산 중…') : L('Estimate it', '추정하기')}</button><span class="muted" style="font-size:12px">${L('Free estimate: your food list + USDA data.', '무료 추정: 내 음식 목록 + USDA 데이터.')}</span></div>
+      <div class="row" style="gap:10px; margin-top:8px"><button class="btn btn-sm btn-ink" data-act="ai-est" ${plate.busy ? 'disabled style="opacity:.6"' : ''}>${plate.busy ? L('Estimating…', '계산 중…') : L('Estimate it', '추정하기')}</button><span class="muted" style="font-size:12px">${L('An estimate from typical portions.', '보통 양 기준 추정치예요.')}</span></div>
       ${plate.aiNote ? `<p class="muted" style="font-size:12px; margin:8px 0 0">${esc(plate.aiNote)}</p>` : ''}
     </div>
     <div class="plate">${plate.items.length ? plate.items.map((it, i) => `<div class="fitem"><span class="fname">${esc(L(it.f.en, it.f.ko))}<br><span class="muted" style="font-size:12px">${esc(L(it.f.sv, it.f.svk))}</span></span>
@@ -1897,43 +1941,70 @@ function openFood(slot) {
 }
 /* free meal estimate: split "200g chicken thigh, 1 cup rice and 2 eggs" into parts,
    use the built-in list when it matches and no exact amount is given, else USDA FoodData Central (free) */
-const NUMW = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, half: 0.5 };
+const NUMW = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, half: 0.5 };
 const UNITS = { g: 'g', gram: 'g', grams: 'g', oz: 'oz', ounce: 'oz', ounces: 'oz', lb: 'lb', lbs: 'lb', kg: 'kg', ml: 'ml', cup: 'cup', cups: 'cup', tbsp: 'tbsp', tablespoon: 'tbsp', tablespoons: 'tbsp', tsp: 'tsp', teaspoon: 'tsp', teaspoons: 'tsp', slice: 'slice', slices: 'slice', piece: 'piece', pieces: 'piece', bowl: 'bowl', bowls: 'bowl', can: 'can', cans: 'can', scoop: 'scoop', scoops: 'scoop' };
+/* grams in one listed serving, for foods people weigh or measure ("6 oz salmon", "150g rice") */
+const SERV_G = { oat: 234, whey: 31, banana: 118, gyog: 245, gyogcup: 150, egg2: 100, toast: 32, bread: 30, pb: 32, tuna: 113, tofu: 200, cottage: 226, rice: 158, brice: 195, pasta: 140, noodles: 160, potato: 173, sweetpot: 130, broccoli: 156, apple: 182, milk: 244, avocado: 75, granolac: 60, berries: 148, grapes: 150, mango: 165, pineapple: 165, orange: 130, eggw: 122, beans: 88, lentils: 198, quinoa: 185, couscous: 157, edamame: 155, veg: 150, mashed: 210, fries: 117, hummus: 60, kimchi: 75, butter: 14, oil: 14, bacon: 24, chburger: 200, hburger: 180 };
+const VOL = { cup: 240, tbsp: 15, tsp: 5 }, WT = { g: 1, ml: 1, oz: 28.35, lb: 453.6, kg: 1000 };
+const frac = s => s.trim().split(/\s+/).reduce((a, x) => a + (x.includes('/') ? x.split('/').reduce((p, q) => p / q) : +x), 0);
+/* how many listed servings an amount is; null when it can't be worked out */
+function servings(f, pt) {
+  const m = f.sv.match(/^(\d+(?:\s\d\/\d|\/\d+|\.\d+)?)\s*(oz|cups?|tbsp)\b/), su = m && UNITS[m[2]], sn = m ? frac(m[1]) : 0;
+  const g = SERV_G[f.id] || (su === 'oz' ? sn * 28.35 : 0), want = pt.grams || (WT[pt.unit] ? pt.count * WT[pt.unit] : 0);
+  if (want) return g ? want / g : null;
+  if (VOL[pt.unit]) return VOL[su] ? pt.count * VOL[pt.unit] / (sn * VOL[su]) : g ? pt.count * VOL[pt.unit] * 0.6 / g : null;
+  if (pt.unit) return pt.count;
+  const part = f.sv.match(/^(\d\/\d) (medium|large|pancake|block)/); if (part) return pt.said ? pt.count / frac(part[1]) : 1; // "half an avocado" is the listed 1/2
+  const c = f.sv.match(/^(\d+) (large|pieces?|eggs?|slices|wings|links|tacos|tortillas|pancakes|rolls|buns|meatballs|crackers|cakes|cups)\b/); // "3 eggs" of a food listed as 2
+  return c && pt.said ? pt.count / +c[1] : pt.count;
+}
+const KON = { 한: 1, 하나: 1, 두: 2, 둘: 2, 세: 3, 셋: 3, 네: 4, 넷: 4, 다섯: 5, 반: 0.5 };
+const PHRASES = /\b(turkey|mac|fish|peanut butter|pb|rice|ham|egg|biscuits|cookies|bacon,? egg)\s*(?:and|&|n)\s*(cheese(?!\s*burger)|chips|jelly|j|beans|gravy|cream)\b/gi;
+const nameToks = s => s.toLowerCase().replace(/\(.*?\)/g, ' ').split(/[\s,+·']+/).filter(x => x && !/^(and|with|or|plain|over|the|a)$/.test(x));
 function parseMeal(text) {
-  return text.split(/,|\n|\+|&|;|\band\b|\bwith\b|그리고|랑|하고/i).map(x => x.trim()).filter(Boolean).slice(0, 8).map(parsePart);
+  const t = text.replace(PHRASES, '$1~$2').replace(/\b(?:for|at)\s+(?:breakfast|lunch|dinner|a snack|snack)\b|\b(?:today|this morning|tonight)\b/gi, ' ');
+  return t.split(/,|\n|\+|;|\.(?=\s|$)|그리고/).map(x => x.trim()).filter(Boolean).flatMap(x => {
+    const whole = parsePart(x.replace(/\b(?:and|with)\b|&|이랑|랑|하고/gi, ' ')), hit = searchFoods(whole.q)[0]; // "cheeseburger and fries" is one listed dish
+    if (hit && [hit.en, hit.ko].some(n => nameToks(n).every(w => whole.q.includes(w.replace(/s$/, ''))))) return [whole];
+    return x.split(/&|\band\b|\bwith\b|이랑|랑(?=\s)|하고(?=\s)/i).map(y => y.trim()).filter(Boolean).map(parsePart);
+  }).slice(0, 10);
 }
 function parsePart(raw) {
-  {
-    let q = raw.toLowerCase().replace(/^(i (had|ate)|some|about|like)\s+/g, ''), count = 1, unit = '', grams = 0, m;
-    if ((m = q.match(/(\d+(?:\.\d+)?)\s*(g|grams?|kg|ml)\b/))) { const n = +m[1]; grams = m[2] === 'kg' ? n * 1000 : n; q = q.replace(m[0], ' '); }
-    if ((m = q.match(/(?:^|\s)(\d+(?:\.\d+)?|\d+\/\d+|a|an|one|two|three|four|five|half)\s*(?:(oz|ounces?|lbs?|cups?|tbsp|tablespoons?|tsp|teaspoons?|slices?|pieces?|bowls?|cans?|scoops?)\b)?(?:\s+of\b)?/))) {
-      const v = m[1].includes('/') ? m[1].split('/').reduce((a, b) => a / b) : NUMW[m[1]] ?? +m[1];
-      if (!isNaN(v) && (m[2] || /\d|half|two|three|four|five/.test(m[1]) || /^(a|an|one)$/.test(m[1]))) { count = v; unit = m[2] ? UNITS[m[2]] : ''; q = q.replace(m[0], ' '); }
-    }
-    if ((m = q.match(/(\d+)\s*개/))) { count = +m[1]; q = q.replace(m[0], ' '); }
-    q = q.replace(/\b(of|the|from|small|plate)\b/g, ' ').replace(/\s+/g, ' ').trim();
-    return { raw, q: q || raw, count, unit, grams };
-  }
+  raw = raw.replace(/~/g, ' and ').trim();
+  let q = raw.toLowerCase().replace(/^\s*(?:i\s+)?(?:just\s+)?(?:had|ate|got|drank)\s+/, '').replace(/\b(?:some|about|like|around|also)\b/g, ' ').trim(), count = 1, unit = '', grams = 0, said = false, m;
+  if ((m = q.match(/(\d+)\s*(?:인분|그릇|공기|개|조각|컵|잔|장|쪽|줄|캔)/) || q.match(/(한|하나|두|둘|세|셋|네|넷|다섯|반)\s*(?:인분|그릇|공기|개|조각|컵|잔|장|쪽|줄|캔)/))) { count = KON[m[1]] ?? +m[1]; said = /개|조각|장|쪽|줄/.test(m[0]); q = q.replace(m[0], ' '); }
+  else if ((m = q.match(/(\d+(?:\.\d+)?)\s*(g|grams?|kg|ml|그램)(?![a-z])/))) { const n = +m[1]; grams = m[2] === 'kg' ? n * 1000 : n; q = q.replace(m[0], ' '); }
+  else if ((m = q.match(/(?:^|\s)(\d+\s+\d\/\d|\d+\/\d+|\d+(?:\.\d+)?|(?:an?|one|two|three|four|five|six|half)(?![a-z]))(?![\d%.])(?:\s+an?\b)?\s*(?:(oz|ounces?|lbs?|cups?|tbsp|tablespoons?|tsp|teaspoons?|slices?|pieces?|bowls?|cans?|scoops?|glass(?:es)?|plates?)\b)?(?:\s+of\b)?/))) {
+    count = NUMW[m[1]] ?? frac(m[1]); unit = m[2] ? UNITS[m[2]] || 'piece' : ''; said = /\d|two|three|four|five|six|half/.test(m[1]) && !/bowl|plate|can|glass/.test(m[2] || ''); q = q.replace(m[0], ' ');
+  } else if ((m = q.match(/^(slices?|pieces?|bowls?|cups?|glass(?:es)?|plates?)\s+of\b/))) { unit = 'piece'; q = q.replace(m[0], ' '); }
+  q = q.replace(/\b(?:of|the|from|my|small|medium|large|big|plate|side|bowl of)\b/g, ' ').replace(/(이|을|를|은|는)$/, x => /[가-힣]{3,}$/.test(q) ? '' : x).replace(/\s+/g, ' ').trim();
+  return { raw, q: q || raw, count: count || 1, unit, grams, said };
 }
-/* one result per part, in order: built-in list when no exact amount, else USDA (live app only) */
+/* nearest listed food when nothing matches exactly: rarer words count more */
+function closestFood(q) {
+  const toks = nameToks(q).filter(t => t.length > 1), all = [...myFoods(), ...FOODS]; if (!toks.length) return null;
+  const hays = all.map(f => ` ${f.en} ${f.ko} ${f.tags}`.toLowerCase()), has = (h, t) => /[가-힣]/.test(t) ? h.includes(t) : wordIn(h, t);
+  const w = toks.map(t => { const n = hays.filter(h => has(h, t)).length; return Math.log((all.length + 1) / (n || 6)); }), tot = sum(w);
+  let best = null, top = 0; hays.forEach((h, i) => { const s = sum(toks.map((t, k) => has(h, t) ? w[k] : 0)) / tot - nameToks(all[i].en).length * 0.004; if (s > top) { top = s; best = all[i]; } });
+  return top >= 0.4 ? best : null;
+}
+/* one result per part, in order: your meals and the built-in list, then an online lookup if there is one, then the closest match */
+let noLookup = false;
 async function estimateParts(parts) {
-  const out = parts.map(pt => { const hit = !pt.grams && !['g', 'oz', 'lb', 'kg', 'ml', 'cup', 'tbsp', 'tsp'].includes(pt.unit) && searchFoods(pt.q)[0];
-    if (!hit) return null; const m = hit.sv.match(/^(\d+) (large|medium|small|pieces?|eggs?)$/);
-    return { raw: pt.raw, f: hit, qty: m ? pt.count / +m[1] : pt.count, src: 'list' }; });
-  const need = parts.map((pt, i) => ({ pt, i })).filter(x => !out[x.i]);
-  let err = null;
-  if (need.length && LIVE) for (let k = 0; k < need.length; k += 8) {
-    const chunk = need.slice(k, k + 8);
-    const res = await remote('lookupFoods', chunk.map(({ pt }) => ({ q: pt.q, count: pt.count, unit: pt.unit, grams: pt.grams })));
-    const byQ = {}; (res.items || []).forEach(it => byQ[it.q] = it); err = err || res.error;
-    chunk.forEach(({ pt, i }) => { const it = byQ[pt.q.trim().slice(0, 80)]; if (it) out[i] = { raw: pt.raw, f: { id: 'usda', en: it.name, ko: it.name, sv: it.portion, svk: it.portion, kcal: it.kcal, p: it.protein_g }, qty: 1, src: 'usda' }; });
+  const from = (pt, f, near) => { const n = servings(f, pt); return { raw: pt.raw, f, qty: n == null ? 1 : Math.round(n * 100) / 100 || 0.01, src: 'list', near, typical: n == null }; };
+  const out = parts.map(pt => { const hit = searchFoods(pt.q)[0]; return hit ? from(pt, hit, false) : null; });
+  const need = parts.map((pt, i) => ({ pt, i })).filter(x => !out[x.i]).slice(0, 8);
+  if (need.length && LIVE && !noLookup) {
+    const res = await new Promise(r => google.script.run.withSuccessHandler(r).withFailureHandler(() => r(null)).lookupFoods(need.map(({ pt }) => ({ q: pt.q, count: pt.count, unit: pt.unit, grams: pt.grams }))));
+    if (!res || res.error) noLookup = true; // not available: don't make every meal wait for it
+    const byQ = {}; (res && res.items || []).forEach(it => byQ[it.q] = it);
+    need.forEach(({ pt, i }) => { const it = byQ[pt.q.trim().slice(0, 80)]; if (it) out[i] = { raw: pt.raw, f: { id: 'usda', en: it.name, ko: it.name, sv: it.portion, svk: it.portion, kcal: it.kcal, p: it.protein_g }, qty: 1, src: 'usda' }; });
   }
-  return { out: out.map((o, i) => o || { raw: parts[i].raw, missing: true }), err };
+  return { out: out.map((o, i) => { if (o) return o; const c = closestFood(parts[i].q); return c ? from(parts[i], c, true) : { raw: parts[i].raw, missing: true }; }) };
 }
 async function estimateMeal(text) {
-  const { out, err } = await estimateParts(parseMeal(text));
-  const items = out.filter(o => !o.missing).map(o => ({ f: o.f, qty: o.qty }));
-  return { items, missing: out.filter(o => o.missing).map(o => o.raw), err, usda: out.filter(o => o.src === 'usda').length };
+  const { out } = await estimateParts(parseMeal(text));
+  return { items: out.filter(o => !o.missing).map(o => ({ f: o.f, qty: o.qty })), missing: out.filter(o => o.missing).map(o => o.raw), near: out.filter(o => o.near), typical: out.filter(o => o.typical), usda: out.filter(o => o.src === 'usda').length };
 }
 function foodResults(q, quick) {
   const res = q ? searchFoods(q) : quick;
@@ -2141,9 +2212,9 @@ const isCardio = e => { const x = LIB[e.id] || ALL_EX.find(y => y.name.toLowerCa
 const trainCode = d => { const p = Store.s.plan.find(x => x.date === d && x.status !== 'declined' && (x.status !== 'proposed' || d >= iso(today0()))); return p ? p.session : Store.s.plan.some(x => x.date === d) ? '' : (Store.s.trainDays || {})[d] || ''; };
 const wkOn = d => Store.s.workouts.filter(w => w.date === d);
 const AUTO = {
-  protein: { from: ['From Eat', '식단에서'], name: [`Protein reaches ${PROTEIN_TARGET} g`, `단백질 ${PROTEIN_TARGET}g 달성`], on: () => true, done: d => nutrition(d).p >= PROTEIN_TARGET },
-  weights: { from: ['From Train', '운동에서'], name: ['A lifting session is finished', '웨이트 운동 완료'], on: d => 'ABL'.includes(trainCode(d) || '-') || AUTO.weights.done(d), done: d => wkOn(d).some(w => w.session !== 'C' && w.ex.some(e => !isCardio(e))) },
-  cardio: { from: ['From Train', '운동에서'], name: ['A session with cardio is finished', '유산소 포함 운동 완료'], on: d => !!trainCode(d) || AUTO.cardio.done(d), done: d => wkOn(d).some(w => w.ex.some(isCardio)) },
+  protein: { name: [`Protein reaches ${PROTEIN_TARGET} g`, `단백질 ${PROTEIN_TARGET}g 달성`], on: () => true, done: d => nutrition(d).p >= PROTEIN_TARGET },
+  weights: { name: ['A lifting session is finished', '웨이트 운동 완료'], on: d => 'ABL'.includes(trainCode(d) || '-') || AUTO.weights.done(d), done: d => wkOn(d).some(w => w.session !== 'C' && w.ex.some(e => !isCardio(e))) },
+  cardio: { name: ['A session with cardio is finished', '유산소 포함 운동 완료'], on: d => !!trainCode(d) || AUTO.cardio.done(d), done: d => wkOn(d).some(w => w.ex.some(isCardio)) },
 };
 const dueOn = (r, d) => d >= r.start && (!r.end || d <= r.end) && r.days.includes(String(fromIso(d).getDay()));
 function todoIndex() { const m = {}; Store.s.todos.forEach(t => (m[t.date] = m[t.date] || []).push(t)); return m; }
@@ -2160,7 +2231,7 @@ function dayItems(d, idx = todoIndex()) {
   return out;
 }
 function dayStats(d, idx) {
-  const it = dayItems(d, idx).filter(t => d <= iso(today0()) || !t.rid); // coming days count one-off to-dos only, like a planner
+  const it = dayItems(d, idx);
   const segs = Store.s.lists.map(l => [colorOf(l), it.filter(t => listOf(t.list).id === l.id)]).filter(x => x[1].length).map(([c, a]) => [c, a.filter(t => t.st === 'done').length / a.length]);
   return { n: it.length, left: it.filter(t => t.st !== 'done').length, segs };
 }
@@ -2200,7 +2271,7 @@ function schedule(d) {
   return `<section class="card rise" aria-label="${L('Schedule', '일정')}"><div class="card-h" style="margin-bottom:6px"><h2>${L('Schedule', '일정')}</h2></div>${rows.map(r => `<${r.act ? 'button' : 'div'} class="ev ${now && (r.e || r.s) && (r.e || r.s) < now ? 'past' : ''}" ${r.act || ''}><span class="w num">${r.s ? fmtTime(r.s) + (r.e && r.e !== '24' ? `<br>– ${fmtTime(r.e)}` : '') : r.e && r.e !== '24' ? L(`Until ${fmtTime(r.e)}`, `${fmtTime(r.e)}까지`) : L('All day', '종일')}</span>${r.h}</${r.act ? 'button' : 'div'}>`).join('')}${note ? `<p class="muted" style="margin:6px 0 0; font-size:13px">${note}</p>` : ''}</section>`;
 }
 function todoRow(t) {
-  const done = t.st === 'done', r = [t.time ? fmtTime(t.time) : '', t.auto && AUTO[t.auto] ? L(...AUTO[t.auto].from) : ''].filter(Boolean).join(' · ');
+  const done = t.st === 'done', r = t.time ? fmtTime(t.time) : '';
   return `<div class="td ${done ? 'ok' : ''}"><button class="ck" data-act="pl-tick" data-id="${esc(t.id)}" aria-pressed="${done}" aria-label="${esc(t.title)}"><span>${I.check}</span></button><button class="tt" data-act="pl-edit" data-id="${esc(t.id)}">${esc(t.title)}</button>${r || t.ev ? `<span class="r num">${t.ev ? I.cal : ''}${r}</span>` : ''}</div>`;
 }
 function calendarCard(d, idx) {
@@ -2224,7 +2295,7 @@ function renderPlan() {
     <div class="grid today-grid plan-grid"><div class="stack">${calendarCard(d, idx)}${schedule(d)}</div><div class="stack">
       ${late.length ? `<section class="card flat spread" style="padding:12px 18px"><span style="font-size:14px">${L(`${late.length} unfinished from earlier`, `지난 할 일 ${late.length}개`)}</span><button class="btn btn-sm btn-ghost" data-act="pl-late">${L('Move to today', '오늘로 옮기기')}</button></section>` : ''}
       <section class="card rise" style="padding:6px 20px 12px" aria-label="${L('To-dos', '할 일')}">${show.map(l => `<div class="tl" style="--c:${colorOf(l)}"><div class="tl-h"><i></i><span>${listName(l)}</span><button data-act="pl-add" data-l="${esc(l.id)}" aria-label="${L(`Add to ${l.name}`, `${l.ko || l.name}에 추가`).replace(/[<>"&]/g, '')}">${I.plus}</button></div>${it.filter(t => listOf(t.list).id === l.id).map(todoRow).join('')}</div>`).join('') || `<p class="muted" style="font-size:14px">${L('Make your first list to start.', '첫 목록을 만들어 시작하세요.')}</p>`}</section>
-      ${lists().length ? `<form id="qa-form" class="card" style="padding:14px" novalidate><div class="qa"><input id="qa" class="input" value="${esc(pl.text)}" enterkeyhint="done" autocomplete="off" placeholder="${L('Email advisor Thu 3pm', '교수님께 메일 목요일 오후 3시')}" aria-label="${L('New to-do', '새 할 일')}"><button class="btn btn-primary" aria-label="${L('Add', '추가')}">${I.plus}</button></div><div class="qa-p" id="qa-p">${quickChips()}</div></form>` : ''}
+      ${lists().length ? `<form id="qa-form" class="card" style="padding:14px" novalidate><div class="qa"><input id="qa" class="input" value="${esc(pl.text)}" enterkeyhint="done" autocomplete="off" placeholder="${L('Add new item', '새 항목 추가')}" aria-label="${L('New to-do', '새 할 일')}"><button class="btn btn-primary" aria-label="${L('Add', '추가')}">${I.plus}</button></div><div class="qa-p" id="qa-p">${quickChips()}</div></form>` : ''}
       <button class="btn btn-line btn-block" data-act="pl-manage">${L('Lists and routines', '목록과 루틴')}</button></div></div>`;
 }
 
@@ -2572,7 +2643,7 @@ function openSettings() {
       ${[[L('Protein', '단백질'), L(`${PROTEIN_TARGET} g a day`, `하루 ${PROTEIN_TARGET}g`)], [L('Calories', '칼로리'), L(`${kcalTarget().toLocaleString()} kcal a day`, `하루 ${kcalTarget().toLocaleString()}kcal`)], [L('Water', '물'), L('2 L a day', '하루 2L')], [L('Lights out', '취침'), fmtTime(BEDTIME)], [L('Food budget', '식비'), L(`$50 to $${BUDGET} a week`, `주 $50–$${BUDGET}`)]].map(([k, v]) => `<div class="prog-row" style="grid-template-columns:1fr auto"><span class="muted">${k}</span><span style="font-weight:500; text-align:right">${v}</span></div>`).join('')}
     </section>
     ${LIVE && !window.ILSANG_HOSTED ? `<button class="btn btn-primary btn-block" style="margin-top:14px" data-act="newhome">${L('Move to the new Ilsang address', '새 주소로 옮기기')}</button>` : ''}
-    ${LIVE ? `<section class="card flat" style="margin-top:14px"><div style="font-weight:500">${L('Meal estimates', '식사 추정')}</div><div class="muted" style="font-size:13px; margin-top:4px">${L('Free: your food list plus USDA FoodData Central. Optional: get a free key at api.data.gov/signup and save it in Apps Script → Project Settings → Script properties as USDA_API_KEY for higher limits.', '무료: 내 음식 목록 + USDA FoodData Central. 선택: api.data.gov/signup에서 무료 키를 받아 Apps Script → 프로젝트 설정 → 스크립트 속성에 USDA_API_KEY로 저장하면 한도가 늘어요.')}</div></section><section class="card flat" style="margin-top:14px"><div class="spread"><div><div style="font-weight:500">${L('Connected to your Google Sheet', '구글 시트에 연결됨')}</div><div class="muted" style="font-size:13px">${L('Every log saves to Fitness Coach Data. Approved workouts go on your Fitness calendar.', '모든 기록은 Fitness Coach Data에 저장돼요. 승인한 운동은 피트니스 캘린더에 추가돼요.')}</div></div><span class="chip good"><span class="dot"></span>${L('Live', '연결됨')}</span></div>
+    ${LIVE ? `<section class="card flat" style="margin-top:14px"><div style="font-weight:500">${L('Meal estimates', '식사 추정')}</div><div class="muted" style="font-size:13px; margin-top:4px">${L('Worked out on this phone from Ilsang\'s food list and your saved meals. Numbers are typical portions, so adjust × when yours differs.', 'Ilsang 음식 목록과 저장한 식단으로 이 기기에서 계산해요. 보통 양 기준이니 다르면 ×를 조절하세요.')}</div></section><section class="card flat" style="margin-top:14px"><div class="spread"><div><div style="font-weight:500">${L('Connected to your Google Sheet', '구글 시트에 연결됨')}</div><div class="muted" style="font-size:13px">${L('Every log saves to Fitness Coach Data. Approved workouts go on your Fitness calendar.', '모든 기록은 Fitness Coach Data에 저장돼요. 승인한 운동은 피트니스 캘린더에 추가돼요.')}</div></div><span class="chip good"><span class="dot"></span>${L('Live', '연결됨')}</span></div>
       <div class="row" style="margin-top:14px; gap:8px"><button class="btn btn-line btn-sm" data-act="refresh">${L('Refresh now', '지금 새로고침')}</button>${Store.s.sheetUrl ? `<a class="btn btn-ghost btn-sm" href="${esc(Store.s.sheetUrl)}" target="_blank" rel="noopener">${L('Open the Sheet', '시트 열기')}</a>` : ''}</div></section>`
     : `<section class="card flat" style="margin-top:14px"><div class="spread"><div><div style="font-weight:500">${L('Preview build', '미리보기 버전')}</div><div class="muted" style="font-size:13px">${L('Running on sample data. Open Ilsang from its live link to use your real Sheet.', '샘플 데이터로 실행 중이에요. 실제 시트를 쓰려면 실제 앱 링크로 여세요.')}</div></div><span class="chip warn">${L('Sample', '샘플')}</span></div>
       <button class="btn btn-line btn-sm" style="margin-top:14px" data-act="reset">${L('Reset sample data', '샘플 데이터 초기화')}</button></section>`}`);
@@ -2728,11 +2799,10 @@ const H = {
   'mm-calc': () => { mmSync(); const lines = mm.lines.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 25);
     if (!lines.length) return toast(L('Add at least one ingredient', '재료를 하나 이상 입력하세요'), true);
     const keep = {}; mm.rows.forEach(r => keep[r.q] = r); mm.busy = true; openMyMeal();
-    estimateParts(lines.map(x => parsePart(x.split(',')[0]))).then(({ out, err }) => {
+    estimateParts(lines.map(x => parsePart(x.split(',')[0]))).then(({ out }) => {
       mm.busy = false;
       mm.rows = out.map((o, i) => { const q = lines[i]; if (keep[q] && !keep[q].missing && keep[q].kcal !== '') return keep[q];
         return o.missing ? { q, kcal: '', p: '', missing: true } : { q, name: L(o.f.en, o.f.ko), portion: o.qty !== 1 ? `${+o.qty.toFixed(2)} × ${L(o.f.sv, o.f.svk)}` : L(o.f.sv, o.f.svk), kcal: Math.round(o.f.kcal * o.qty), p: Math.round(o.f.p * o.qty) }; });
-      if (err === 'limit') toast(L('Free USDA limit hit for this hour. Type the missing numbers or add a free key (Settings).', '이번 시간 USDA 무료 한도 도달. 빠진 값은 직접 입력하세요.'), true);
       if ($('#layer .sheet')) openMyMeal();
     }).catch(() => { mm.busy = false; if ($('#layer .sheet')) openMyMeal(); }); },
   'mm-del-row': el => { mmSync(); const i = +el.dataset.i, r = mm.rows[i]; mm.rows.splice(i, 1); mm.lines = mm.lines.split('\n').filter(x => x.trim() !== r.q).join('\n'); openMyMeal(); },
@@ -2775,9 +2845,10 @@ const H = {
     plate.ai = text; plate.busy = true; openFood();
     estimateMeal(text).then(res => {
       plate.busy = false;
-      if (res.err && !res.items.length) { if ($('#layer .sheet')) openFood(); return toast(res.err === 'limit' ? L('Free lookup limit hit for this hour. Add a free USDA key (Settings) or use search.', '이번 시간 무료 조회 한도에 도달했어요. 설정에서 무료 USDA 키를 추가하거나 검색을 이용하세요.') : L('Your USDA key was rejected. Check it in Script Properties.', 'USDA 키가 거부됐어요. 스크립트 속성을 확인하세요.'), true); }
       res.items.forEach(it => plate.items.push(it));
       const notes = [];
+      if (res.near.length) notes.push(L(`Closest match used for ${res.near.map(o => `"${o.raw}" (${o.f.en})`).join(', ')}. Remove it and search below if it's off.`, `비슷한 음식으로 계산: ${res.near.map(o => `"${o.raw}" (${o.f.ko})`).join(', ')}. 다르면 빼고 검색하세요.`));
+      if (res.typical.length) notes.push(L(`Used one typical serving for ${res.typical.map(o => o.f.en).join(', ')}.`, `${res.typical.map(o => o.f.ko).join(', ')}: 보통 1인분으로 계산했어요.`));
       if (res.usda) notes.push(L('Amounts not in your list come from USDA FoodData Central. Adjust × if your portion differs.', '목록에 없는 음식은 USDA FoodData Central 기준이에요. 양이 다르면 ×를 조절하세요.'));
       if (res.missing.length) notes.push(L(`Couldn't find: ${res.missing.join(', ')}. Search or add it yourself below.`, `찾지 못함: ${res.missing.join(', ')}. 아래에서 검색하거나 직접 입력하세요.`));
       plate.aiNote = notes.join(' '); plate.ai = res.missing.length ? res.missing.join(', ') : '';
