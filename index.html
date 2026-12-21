@@ -828,6 +828,19 @@ main{min-width:0}
 .aim-g .aim-a + .aim-row{border-top:0}
 .aim-row > button:first-child{flex:1; min-width:0; min-height:44px; text-align:left; font-size:14px; line-height:1.35; padding:6px 8px 6px 0; overflow-wrap:anywhere}
 .aim-row .ibtn{margin:0 -12px 0 0}
+/* medications */
+.med-g{border-top:1px solid var(--line); padding:8px 0 4px; margin-top:6px}
+.med-g .btn-sm{height:40px}
+.td .ck.med span{border-radius:50%}
+.med-late{display:flex; justify-content:space-between; width:100%; min-height:44px; align-items:center; font-size:13px; padding:0 14px; border-radius:12px; background:var(--card-2)}
+.med-late span{font-weight:500}
+.med-h{display:grid; grid-template-columns:repeat(14,1fr); gap:5px; margin:16px 0 8px}
+.med-h i{aspect-ratio:1; border-radius:50%; background:transparent}
+.med-h i.y{background:#2E8F88}
+.med-h i.s{border:2px solid #2E8F88}
+.med-h i.o{background:var(--card-2); border:1px solid var(--line-2)}
+#me-form .times{margin-bottom:0}
+#me-form .times > *{min-width:0}
 .aim-old summary{cursor:pointer; font-size:14px; font-weight:500; min-height:28px}
 #ae-form .times{margin-bottom:0}
 #ae-form .times > *{min-width:0}
@@ -1252,6 +1265,10 @@ function buildSample() { return null; }
 function sampleGoals() {
   const d = n => iso(addDays(today0(), -n)), w = n => iso(addDays(mondayOf(today0()), -7 * n)), G = (id, title, ko, area, kind, x) => ({ id, title, ko, area, kind, steps: [], unit: '', target: null, now: null, start: null, auto: '', by: '', why: '', focus: false, priv: false, st: 'active', order: 1, hist: [], ...x }), S = (l, n) => l.map(([t, ko], i) => ({ id: 's' + i, t, ko, d: i < n ? d(9 - i) : '' }));
   return { areas: [['fit', 'Fitness', '운동', '#3E9A62'], ['sch', 'School', '학교', '#8562BC'], ['hom', 'Home', '집', '#C07A08']].map(([id, name, ko, color], i) => ({ id, name, ko, color, order: i + 1, off: false })),
+    ...(() => { const f = iso(addDays(today0(), -20)), M = (id, name, dose, times, o = {}) => ({ id, name, dose, note: '', prn: false, sched: [{ from: f, times, days: '0123456' }], end: '', gap: null, max: null, per: 1, count: null, asof: '', off: false, order: 1, ...o });
+      const l = [M('m1', 'Vitamin D', '1 tablet', ['08:30'], { count: 60, asof: f + ' 07:00:00' }), M('m2', 'Omega-3', '1 capsule', ['08:30'], { count: 26, asof: f + ' 07:00:00', order: 2 }), M('m3', 'Medication A', '1 tablet, with food', ['18:00'], { order: 3 }), M('m4', 'Pain reliever', '1 tablet', [], { prn: true, gap: 6, max: 3, order: 4 })], log = [];
+      for (let i = 20; i > 0; i--) l.slice(0, 3).forEach((m, j) => { const d = iso(addDays(today0(), -i)), t = m.sched[0].times[0]; if (!(j === 2 && i === 5)) log.push({ id: `${m.id}@${d}@${t.replace(':', '')}`, date: d, med: m.id, name: m.name, slot: t, time: t, st: j === 1 && i === 9 ? 'skip' : 'taken', at: `${d} ${t}:20` }); });
+      return { meds: l, medLog: log }; })(),
     aims: [G('a1', 'Read 24 books', '책 24권 읽기', 'sch', 'number', { unit: 'books', target: 24, now: 9, start: 0, by: iso(addDays(today0(), 300)), focus: true, hist: [{ d: w(3), v: 6 }, { d: w(2), v: 7 }, { d: w(1), v: 9 }] }), G('a2', 'Learn to cook five dinners', '저녁 요리 다섯 가지 배우기', 'hom', 'steps', { order: 2, focus: true, steps: S([['Pick five recipes', '레시피 다섯 개 고르기'], ['Cook the first one', '첫 요리 만들기'], ['Cook for a friend', '친구에게 요리해 주기'], ['Cook all five in a month', '한 달 안에 다섯 가지 만들기']], 1) }), G('a3', 'Get stronger', '더 튼튼해지기', 'fit', 'habit', { order: 3, target: 4, unit: 'workouts', auto: 'workouts', focus: true }), G('a4', 'Save for a trip', '여행 자금 모으기', 'hom', 'number', { order: 4, unit: '$', target: 2000, now: 350, start: 0, priv: true }), G('a5', 'Run a 10K', '10km 달리기', 'fit', 'steps', { order: 5, steps: S([['Run 20 minutes', '20분 달리기'], ['Run 5K', '5km 달리기'], ['Sign up for a race', '대회 신청하기']], 0) })],
     checks: [{ id: w(1), date: d(7), energy: 4, note: '', sum: '' }] };
 }
@@ -1267,7 +1284,7 @@ const GROUP_KO = { Protein: '단백질', Produce: '채소 · 과일', 'Cans and 
 const SLOT_KO = { Breakfast: '아침', Lunch: '점심', Dinner: '저녁' };
 
 /* ---------- data layer ---------- */
-const norm = s => { s.aims = s.aims || []; s.areas = s.areas || []; s.checks = s.checks || []; s.lists = s.lists || []; s.routines = s.routines || []; s.todos = s.todos || []; s.trainDays = s.trainDays || {}; s.doneDays = s.doneDays || {}; s.myMeals = s.myMeals || []; s.steps = s.steps || {}; s.foods = s.foods || []; s.program = s.program || {}; s.fluids = s.fluids || []; s.weights = s.weights || {}; s.missing = s.missing || {}; return s; };
+const norm = s => { s.meds = s.meds || []; s.medLog = s.medLog || []; s.medOld = s.medOld || {}; s.medUsed = s.medUsed || {}; s.aims = s.aims || []; s.areas = s.areas || []; s.checks = s.checks || []; s.lists = s.lists || []; s.routines = s.routines || []; s.todos = s.todos || []; s.trainDays = s.trainDays || {}; s.doneDays = s.doneDays || {}; s.myMeals = s.myMeals || []; s.steps = s.steps || {}; s.foods = s.foods || []; s.program = s.program || {}; s.fluids = s.fluids || []; s.weights = s.weights || {}; s.missing = s.missing || {}; return s; };
 const Store = {
   s: null,
   key() { return LIVE ? 'ilsang.live.v1' : 'kept.v2'; },
@@ -1282,7 +1299,7 @@ const LIVE = !!(window.google && google.script && google.script.run);
 let pending = 0, writes = 0, wantRefresh = 0; // wantRefresh: 1 = quiet, 2 = asked for by the user
 /* Saves wait here, on the device, until the Sheet confirms them, so closing the app or losing signal never drops one.
    Calendar changes and lookups aren't queued: they need a connection and answer right away. */
-const QUEUED = ['setChoice', 'logFood', 'removeFood', 'saveCheckin', 'logFluid', 'undoFluid', 'logWorkout', 'setWeight', 'setGrocery', 'setGoals', 'setReminders', 'setMissing', 'saveMyMeal', 'removeMyMeal', 'saveTodo', 'removeTodo', 'saveRoutine', 'removeRoutine', 'saveList', 'saveAim', 'saveArea', 'saveCheck'];
+const QUEUED = ['setChoice', 'logFood', 'removeFood', 'saveCheckin', 'logFluid', 'undoFluid', 'logWorkout', 'setWeight', 'setGrocery', 'setGoals', 'setReminders', 'setMissing', 'saveMyMeal', 'removeMyMeal', 'saveTodo', 'removeTodo', 'saveRoutine', 'removeRoutine', 'saveList', 'saveAim', 'saveArea', 'saveCheck', 'saveMed', 'removeMed', 'saveDoses', 'removeDose'];
 const Q = {
   key: 'ilsang.queue.v1', mem: [], sending: false, fails: 0, timer: 0, tick: 0,
   all() { try { return JSON.parse(localStorage.getItem(this.key)) || []; } catch (e) { return this.mem; } },
@@ -1783,7 +1800,7 @@ function checkStamps() {
   if (fresh.length) setTimeout(() => toast(L(`New stamp: ${fresh.map(s => s.name).join(', ')}`, `새 스탬프: ${fresh.map(s => s.name).join(', ')}`)), 2800);
 }
 /* ---------- the world: XP, levels, weekly challenges and rest days, all worked out from what's already logged ---------- */
-const XP = { workout: 30, water: 20, steps: 20, checkin: 10, food: 10, todo: 5, challenge: 50, step: 40, check: 20 }, TODO_CAP = 10, REST_MAX = 3, CH_FROM = '2026-12-21';
+const XP = { workout: 30, water: 20, steps: 20, checkin: 10, food: 10, todo: 5, challenge: 50, step: 40, check: 20, med: 10 }, TODO_CAP = 10, REST_MAX = 3, CH_FROM = '2026-12-21';
 /* check-in streak with rest days: one is added in the first week and every Monday after, up to three; a missed day uses one */
 function streakInfo() {
   const set = new Set(Store.s.checkins.map(c => c.date)), ds = [...set].sort(), ti = iso(today0()), used = new Set();
@@ -1831,7 +1848,7 @@ const levelNeeds = lv => 75 + 25 * lv; // level 1 to 2 takes 100 XP, and each le
 function worldState() {
   const log = worldLog(), now = iso(mondayOf(today0())), first = now < CH_FROM ? CH_FROM : now;
   let won = 0; for (let m = CH_FROM; m <= now; m = iso(addDays(fromIso(m), 7))) won += challengesFor(m, log).filter(c => c.got).length;
-  const c = { workout: log.workout.length, water: log.water.length, steps: log.steps.length, checkin: log.checkin.length, food: log.food.length, todo: sum(Object.values(log.done).map(n => Math.min(n, TODO_CAP))), challenge: won, step: aimSteps().length, check: Store.s.checks.length };
+  const c = { workout: log.workout.length, water: log.water.length, steps: log.steps.length, checkin: log.checkin.length, food: log.food.length, todo: sum(Object.values(log.done).map(n => Math.min(n, TODO_CAP))), challenge: won, step: aimSteps().length, check: Store.s.checks.length, med: medDays().length };
   const total = Object.keys(XP).reduce((a, k) => a + XP[k] * c[k], 0);
   let lv = 1, xp = total; while (xp >= levelNeeds(lv)) xp -= levelNeeds(lv++);
   const miles = journey().miles, n = { yard: c.workout, pond: c.water, road: Math.floor(miles), garden: c.food, study: sum(Object.values(log.done)), lamp: c.checkin + log.bed.length, peak: c.step }, st = {};
@@ -1898,7 +1915,7 @@ function worldCard() {
     <div class="bar milestone" style="margin:10px 0 12px"><i data-w="${w.xp / w.need * 100}"></i></div>${worldArt(w, g)}
     <div class="world-info" aria-live="polite">${info}${k === 'peak' ? `<button class="link" style="min-height:44px; display:flex" data-act="to-goals">${L('Open your goals', '목표 보기')}</button>` : ''}</div>
     ${next ? `<p class="muted world-next">${L(`Next arrival at level ${next[0]}: ${next[2].toLowerCase()}.`, `레벨 ${next[0]}에 새로 생겨요: ${next[3]}`)}</p>` : ''}
-    <details><summary>${L('How you earn XP', 'XP 얻는 방법')}</summary>${row('Workouts', '운동', 'workout')}${row('Weekly challenges', '주간 도전', 'challenge')}${row('2 L water days', '물 2L 달성일', 'water')}${row('10,000-step days', '1만 보 달성일', 'steps')}${row('Goal steps', '목표 단계', 'step')}${row('Sunday checks', '일요일 점검', 'check')}${row('Check-ins', '체크인', 'checkin')}${row('Days with food logged', '음식 기록한 날', 'food')}${row('To-dos, up to 10 a day', '할 일 (하루 10개까지)', 'todo')}</details></section>`;
+    <details><summary>${L('How you earn XP', 'XP 얻는 방법')}</summary>${row('Workouts', '운동', 'workout')}${row('Weekly challenges', '주간 도전', 'challenge')}${row('2 L water days', '물 2L 달성일', 'water')}${row('10,000-step days', '1만 보 달성일', 'steps')}${row('Goal steps', '목표 단계', 'step')}${row('Sunday checks', '일요일 점검', 'check')}${w.c.med ? row('Medication days', '약 기록 완료일', 'med') : ''}${row('Check-ins', '체크인', 'checkin')}${row('Days with food logged', '음식 기록한 날', 'food')}${row('To-dos, up to 10 a day', '할 일 (하루 10개까지)', 'todo')}</details></section>`;
 }
 function challengeCard() {
   const w = worldState(), days = 7 - (today0().getDay() + 6) % 7;
@@ -2061,12 +2078,12 @@ function restOfDay(k, x) {
     ${row('ready', !!x.ci, L('Check-in', '체크인'), x.ci ? L(`Ready ${x.rd.score}`, `준비도 ${x.rd.score}`) : L('10 sec', '10초'), x.ci ? det('ready') : 'data-act="checkin"')}
     ${meal('Breakfast')}${meal('Lunch')}
     ${x.p ? row('session', x.p.status === 'done', sessName(x.p.session), x.p.status === 'done' ? L('Done', '완료') : fmtTime(x.p.start), det('session')) : ''}
-    ${meal('Dinner')}${row('bed', false, L('Lights out', '취침'), fmtTime(BEDTIME), det('bed'))}</section>`;
+    ${meal('Dinner')}${medSetup()}${row('bed', false, L('Lights out', '취침'), fmtTime(BEDTIME), det('bed'))}</section>`;
 }
 function renderToday() {
   const x = todayParts(), k = nextUp(x), hc = heroCopy(x.ci, x.rd, x.p, checkinStreak());
   return `<div class="brandbar"><div class="logo" role="img" aria-label="Ilsang"></div>${headRight()}</div><header class="head hero rise"><div><div class="eyebrow">${dowLong(x.t)} · ${mdate(x.t)} · ${greeting()}</div><h1 style="font-size:clamp(23px, 6.2vw, 42px)">${hc.t}</h1></div>${headRight()}</header>
-    <div class="grid today-grid"><div class="stack">${nextCard(k, x)}<div class="tiles">${waterTile()}${foodTile()}${stepsTile()}${treeTile()}</div></div><div class="stack">${restOfDay(k, x)}</div></div>`;
+    <div class="grid today-grid"><div class="stack">${nextCard(k, x)}<div class="tiles">${waterTile()}${foodTile()}${stepsTile()}${treeTile()}</div></div><div class="stack">${medCard()}${restOfDay(k, x)}</div></div>`;
 }
 
 /* ---------- exercise info + swap ---------- */
@@ -2380,9 +2397,185 @@ function renderProgress() {
       <section class="card rise" style="animation-delay:.14s"><div class="card-h"><h2>${L('Stress and energy', '스트레스와 에너지')}</h2></div>${moodChart(days) || `<p class="muted" style="font-size:14px">${L('Shows up after 3 check-ins.', '체크인 3번 후에 나타나요.')}</p>`}
         <div class="legend"><span><i style="background:var(--accent-strong)"></i>${L('Stress', '스트레스')}</span><span><i style="background:var(--good)"></i>${L('Energy', '에너지')}</span></div></section>
       <section class="card rise" style="animation-delay:.18s"><div class="card-h"><h2>${L('Strength', '근력')}</h2></div>${lifts}</section>
+      ${medHealth(days)}
       <section class="card wide rise" style="animation-delay:.22s"><div class="card-h"><h2>${L('Consistency', '꾸준함')}</h2><span class="muted" style="font-size:12px">${L('12 weeks', '12주')}</span></div><div class="heat">${heat}</div>
         <div class="legend"><span><i style="background:var(--good)"></i>${L('Workout', '운동')}</span><span><i style="background:color-mix(in srgb, var(--good) 35%, var(--card-2))"></i>${L('Check-in only', '체크인만')}</span></div></section>
     </div>`;
+}
+
+/* ---------- medications ----------
+   One row per medicine. Its schedule keeps a history (from which day, which times), so changing it never rewrites past days.
+   A scheduled dose has a fixed ID (medicine@day@time), so it can't be logged twice. No dosing advice anywhere: limits are the ones the user typed in. */
+const MED_C = '#2E8F88', MED_TIMES = ['08:30', '13:30', '18:00', '22:30'], REFILL_DAYS = 7;
+let me = null, medSel = '';
+const meds = () => Store.s.meds.filter(m => !m.off).sort((a, b) => a.order - b.order);
+const medById = id => Store.s.meds.find(m => m.id === id);
+const secNow = () => { const d = new Date(); return `${iso(d)} ${nowHM()}:${pad(d.getSeconds())}`; };
+const schedOn = (m, d) => m.sched.reduce((a, s) => s.from <= d && (!a || s.from >= a.from) ? s : a, null);
+const schedNow = m => m.sched[m.sched.length - 1] || { times: [], days: DAYS_ALL }; // the newest one, which may start tomorrow
+const partOf = t => { const h = +t.slice(0, 2); return h < 4 ? L('Night', '밤') : h < 12 ? L('Morning', '아침') : h < 17 ? L('Afternoon', '오후') : h < 21 ? L('Evening', '저녁') : L('Bedtime', '자기 전'); };
+const medIndex = () => { const m = {}; Store.s.medLog.forEach(x => m[x.id] = x); return m; };
+/* the doses planned for a day, each with its log if there is one */
+function dosesOn(d, idx = medIndex()) {
+  const w = String(fromIso(d).getDay()), out = [];
+  Store.s.meds.forEach(m => { const s = schedOn(m, d); if (!s || !s.times.length || !s.days.includes(w) || (m.end && d > m.end)) return; s.times.forEach(t => { const id = `${m.id}@${d}@${t.replace(':', '')}`; out.push({ id, m, t, d, log: idx[id] || null }); }); });
+  return out.sort((a, b) => a.t.localeCompare(b.t) || a.m.order - b.m.order);
+}
+/* days with every planned dose logged, taken or skipped; as-needed doses never count */
+function medDays() {
+  const froms = Store.s.meds.flatMap(m => m.sched.filter(s => s.times.length).map(s => s.from)).sort(), ti = iso(today0()), idx = medIndex(), out = [];
+  if (froms.length) for (let d = fromIso(froms[0]); iso(d) <= ti; d = addDays(d, 1)) { const di = iso(d), l = dosesOn(di, idx); if (l.length && l.filter(x => x.log).length + (Store.s.medOld[di] || 0) >= l.length) out.push(di); }
+  return out;
+}
+const medDone = d => { const l = dosesOn(d); return l.length > 0 && l.every(x => x.log); };
+/* supply: what was counted, minus what's been logged as taken since */
+const medLeft = m => m.count == null ? null : Math.max(0, +(m.count - (m.per || 1) * ((Store.s.medUsed[m.id] || {})[m.asof] || 0) - (m.per || 1) * Store.s.medLog.filter(x => x.med === m.id && x.st === 'taken' && x.at > m.asof).length).toFixed(2));
+function medDaysLeft(m) { const s = schedNow(m), a = s.times.length * s.days.length / 7 * (m.per || 1), n = medLeft(m); return n == null || !a || (m.end && m.end < iso(today0())) ? null : Math.floor(n / a); }
+const medLow = m => { const n = medLeft(m), d = medDaysLeft(m); return n != null && (m.prn ? n <= 5 * (m.per || 1) : d != null && d <= REFILL_DAYS); };
+/* as needed: when the limits the user entered are clear again */
+const doseMs = x => new Date(`${x.date}T${x.time || x.slot || '12:00'}`).getTime();
+function prnState(m) {
+  const l = Store.s.medLog.filter(x => x.med === m.id && x.st === 'taken').map(doseMs).sort((a, b) => b - a), now = Date.now(), day = l.filter(t => t > now - 864e5), last = l[0] || 0, gapEnd = last && m.gap ? last + m.gap * 36e5 : 0, full = !!m.max && day.length >= m.max, maxEnd = full ? day[m.max - 1] + 864e5 : 0;
+  return { last, n: day.length, next: Math.max(gapEnd, maxEnd), full, soon: gapEnd > now, wait: Math.max(gapEnd, maxEnd) > now };
+}
+const whenText = ms => { const d = new Date(ms), di = iso(d), t = fmtTime(`${pad(d.getHours())}:${pad(d.getMinutes())}`), ti = iso(today0()); return di === ti ? t : di === iso(addDays(today0(), 1)) ? L(`${t} tomorrow`, `내일 ${t}`) : di === iso(addDays(today0(), -1)) ? L(`${t} yesterday`, `어제 ${t}`) : `${mdate(d)} ${t}`; };
+const Med = {
+  save(m) { const l = Store.s.meds, i = l.findIndex(x => x.id === m.id); if (i >= 0) l[i] = m; else l.push(m); Store.save(); remote('saveMed', m); },
+  log(rows) { const ids = new Set(rows.map(r => r.id)); Store.s.medLog = Store.s.medLog.filter(x => !ids.has(x.id)).concat(rows); Store.save(); remote('saveDoses', rows); },
+  undo(id) { Store.s.medLog = Store.s.medLog.filter(x => x.id !== id); Store.save(); remote('removeDose', id); },
+  row: (x, st) => ({ id: x.id, date: x.d, med: x.m.id, name: x.m.name, slot: x.t, time: st === 'taken' && x.d === iso(today0()) ? nowHM() : '', st, at: secNow() }),
+  /* logs doses, and says so once the whole day is in */
+  mark(list, st) { const d = list[0].d, was = medDone(d); this.log(list.map(x => this.row(x, st))); if (!was && medDone(d)) toast(L('Everything logged for the day, +10 XP', '오늘 약 기록 완료, +10 XP')); else if (list.length > 1) toast(L(`${list.length} logged`, `${list.length}개 기록`)); },
+};
+const doseText = x => x.log ? x.log.st === 'skip' ? L('Skipped', '건너뜀') : x.log.time ? L(`Taken at ${fmtTime(x.log.time)}`, `${fmtTime(x.log.time)} 복용`) : L('Taken', '복용함') : esc(x.m.dose || '');
+const lowText = m => medLow(m) ? `<span class="chip warn num" style="flex:none">${L(`${medLeft(m)} left`, `${medLeft(m)}개 남음`)}</span>` : '';
+const doseRow = x => `<div class="td ${x.log ? 'ok' : ''}" style="--c:${MED_C}"><button class="ck med" data-act="med-tick" data-id="${esc(x.id)}" aria-pressed="${!!x.log && x.log.st === 'taken'}" aria-label="${esc(L(`${x.m.name}, ${fmtTime(x.t)}, taken`, `${x.m.name}, ${fmtTime(x.t)}, 복용`))}"><span>${I.check}</span></button><button class="tt" data-act="med-open" data-id="${esc(x.m.id)}">${esc(x.m.name)}${doseText(x) ? `<br><span class="muted" style="font-size:12px">${doseText(x)}</span>` : ''}</button>${lowText(x.m)}</div>`;
+function doseGroups(l) {
+  return [...new Set(l.map(x => x.t))].map(t => { const g = l.filter(x => x.t === t), open = g.filter(x => !x.log).length; return `<div class="med-g"><div class="spread"><span class="muted" style="font-size:13px">${partOf(t)}, <span class="num">${fmtTime(t)}</span></span>${open ? `<button class="btn btn-sm btn-ghost" data-act="med-all" data-d="${g[0].d}" data-t="${t}">${open > 1 ? L(`Take all ${open}`, `${open}개 모두 복용`) : L('Take', '복용')}</button>` : `<span class="muted" style="font-size:13px">${L('Done', '완료')}</span>`}</div>${g.map(doseRow).join('')}</div>`; }).join('');
+}
+function prnRow(m) {
+  const s = prnState(m), lim = [m.gap ? L(`every ${m.gap} h`, `${m.gap}시간 간격`) : '', m.max ? L(`${m.max} in 24 h`, `24시간에 ${m.max}번`) : ''].filter(Boolean).join(', ');
+  return `<div class="td" style="margin-left:0"><button class="tt" data-act="med-open" data-id="${esc(m.id)}">${esc(m.name)}<br><span class="muted" style="font-size:12px">${s.last && s.last > Date.now() - 1728e5 ? L(`Last: ${whenText(s.last)}.`, `마지막: ${whenText(s.last)}.`) + (s.wait ? ' ' + L(`By your limits, next after ${whenText(s.next)}.`, `입력한 기준으로 ${whenText(s.next)} 이후.`) : '') : lim ? L(`Your limits: ${lim}`, `입력한 기준: ${lim}`) : esc(m.dose || '')}</span></button>${lowText(m)}<button class="btn btn-sm btn-ghost" style="flex:none; margin-left:8px" data-act="med-prn" data-id="${esc(m.id)}">${L('Log one', '기록')}</button></div>`;
+}
+function medCard() {
+  const l = dosesOn(iso(today0())), prn = meds().filter(m => m.prn), late = dosesOn(iso(addDays(today0(), -1))).filter(x => !x.log).length;
+  if (!meds().length) return '';
+  return `<section class="card rise" style="padding:16px 20px 12px" aria-label="${L('Medications', '약')}"><div class="spread"><h2 style="font:500 15px/1.2 var(--sans); margin:0">${L('Medications', '약')}${l.length ? ` <span class="muted num" style="font-weight:400; margin-left:4px">${l.filter(x => x.log).length} / ${l.length}</span>` : ''}</h2><button class="link" style="min-height:44px" data-act="med-manage">${L('Edit', '수정')}</button></div>
+    ${late ? `<button class="med-late" data-act="med-yday">${L(`${late} not logged yesterday`, `어제 기록 안 된 약 ${late}개`)}<span>${L('Review', '보기')}</span></button>` : ''}${doseGroups(l) || (prn.length ? '' : `<p class="muted" style="margin:4px 0 8px; font-size:13px">${L('Nothing planned today.', '오늘은 예정된 약이 없어요.')}</p>`)}
+    ${prn.length ? `<div class="med-g"><span class="muted" style="font-size:13px">${L('As needed', '필요할 때')}</span>${prn.map(prnRow).join('')}</div>` : ''}</section>`;
+}
+const medSetup = () => meds().length ? '' : `<button class="row-i" data-act="med-manage"><span class="st"></span><b>${L('Medications', '약')}</b><span class="r">${L('Set up', '설정')}</span></button>`;
+
+/* sheets */
+function openYday() {
+  const l = dosesOn(iso(addDays(today0(), -1)));
+  openSheet(`${sheetHead(L('Medications', '약'), L('Yesterday', '어제'))}<div data-med="yday"><p class="muted" style="margin:-6px 0 12px; font-size:14px">${L('Mark what you took. Skip the rest, so nothing is left open.', '복용한 약을 표시하고, 나머지는 건너뜀으로 정리하세요.')}</p>${doseGroups(l)}${l.some(x => !x.log) ? `<button class="btn btn-ghost btn-block" style="margin-top:14px" data-act="med-skipday" data-d="${iso(addDays(today0(), -1))}">${L('Skipped the rest', '나머지는 건너뜀')}</button>` : ''}</div>`);
+}
+function openMeds() {
+  const off = Store.s.meds.filter(m => m.off), sub = m => { const s = schedNow(m); return m.prn ? L('As needed', '필요할 때') : s.times.length ? `${s.times.map(fmtTime).join(', ')} · ${daysLabel({ days: s.days, end: m.end })}` : ''; };
+  openSheet(`${sheetHead(L('Medications', '약'), L('Your list', '내 약 목록'))}
+    ${meds().length ? `<section class="card flat" style="padding:4px 16px; margin-bottom:12px">${meds().map(m => `<button class="food-opt" data-act="med-open" data-id="${esc(m.id)}"><span>${esc(m.name)}<br><span class="muted" style="font-size:13px">${sub(m)}</span></span>${lowText(m)}</button>`).join('')}</section>` : `<p class="muted" style="margin:-6px 0 16px; font-size:14px">${L('Add what you take and when. You can log a whole group with one tap.', '무엇을 언제 먹는지 추가하세요. 한 번에 묶어서 기록할 수 있어요.')}</p>`}
+    <button class="btn btn-primary btn-block" data-act="med-new">${L('Add a medication', '약 추가')}</button>
+    ${off.length ? `<details class="card flat aim-old" style="margin-top:14px"><summary>${L('Stopped', '중단한 약')} <span class="muted num">${off.length}</span></summary>${off.map(m => `<div class="aim-row"><button data-act="med-open" data-id="${esc(m.id)}">${esc(m.name)}</button><button class="btn btn-sm btn-ghost" data-act="med-edit" data-id="${esc(m.id)}">${L('Start again', '다시 시작')}</button></div>`).join('')}</details>` : ''}
+    <p class="muted" style="font-size:12px; line-height:1.5; margin:16px 0 0">${L('Ilsang keeps a record. It doesn\'t check interactions or doses, so ask your pharmacist or doctor about those, or about a missed dose. Reminders can fail to arrive.', '일상은 기록만 해요. 상호작용이나 용량은 확인하지 않으니, 그런 점이나 빠뜨린 약은 약사나 의사에게 물어보세요. 알림은 오지 않을 수도 있어요.')}</p>`);
+}
+function medStats(m, days) {
+  const idx = medIndex(), ti = iso(today0()), o = { taken: 0, skip: 0, open: 0, dots: [] };
+  for (let i = days - 1; i >= 0; i--) { const d = iso(addDays(today0(), -i)), l = dosesOn(d, idx).filter(x => x.m.id === m.id), n = f => l.filter(f).length, tk = n(x => x.log && x.log.st === 'taken'), sk = n(x => x.log && x.log.st === 'skip'); o.taken += tk; o.skip += sk; if (d !== ti) o.open += l.length - tk - sk; o.dots.push(!l.length ? '' : tk === l.length ? 'y' : tk + sk === l.length ? 's' : 'o'); }
+  return o;
+}
+const statText = s => [L(`${s.taken} taken`, `복용 ${s.taken}`), s.skip ? L(`${s.skip} skipped`, `건너뜀 ${s.skip}`) : '', s.open ? L(`${s.open} not logged`, `기록 없음 ${s.open}`) : ''].filter(Boolean).join(', ');
+function openMed(id) {
+  const m = medById(id); if (!m) return closeSheet(); medSel = id;
+  const i = esc(id), n = medLeft(m), dl = medDaysLeft(m), td = dosesOn(iso(today0())).filter(x => x.m.id === id), s = medStats(m, 14), p = m.prn ? prnState(m) : null, logs = Store.s.medLog.filter(x => x.med === id && !x.slot).sort((a, b) => doseMs(b) - doseMs(a)).slice(0, 6);
+  openSheet(`${sheetHead(m.prn ? L('As needed', '필요할 때') : L('Medication', '약'), esc(m.name))}<div data-med="one">
+    ${m.dose || m.note ? `<p class="muted" style="margin:-6px 0 14px; font-size:14px">${[m.dose, m.note].filter(Boolean).map(esc).join(' · ')}</p>` : ''}
+    ${td.map(x => `<div class="spread" style="min-height:52px; border-top:1px solid var(--line); font-size:14px"><span>${fmtTime(x.t)}<br><span class="muted" style="font-size:12px">${x.log ? doseText(x) : L('Not logged yet', '아직 기록 전')}</span></span><span class="row" style="gap:6px">${x.log ? `<button class="btn btn-sm btn-line" data-act="med-undo" data-id="${esc(x.id)}">${L('Undo', '취소')}</button>` : `<button class="btn btn-sm btn-ghost" data-act="med-skip" data-id="${esc(x.id)}">${L('Skip', '건너뛰기')}</button><button class="btn btn-sm btn-primary" data-act="med-tick" data-id="${esc(x.id)}">${L('Take', '복용')}</button>`}</span></div>`).join('')}
+    ${m.prn ? `<p class="aim-s">${p.wait ? L(`By your limits, next after ${whenText(p.next)}.`, `입력한 기준으로 ${whenText(p.next)} 이후.`) : p.last ? L(`Last logged ${whenText(p.last)}.`, `마지막 기록: ${whenText(p.last)}.`) : L('Nothing logged yet.', '아직 기록이 없어요.')}</p>${m.off ? '' : `<button class="btn btn-primary btn-block" style="margin:12px 0" data-act="med-prn" data-id="${i}">${L('Log one now', '지금 기록')}</button><form id="mt-form" class="qa" novalidate><input id="mt-v" class="input num" type="time" aria-label="${L('Time you took it', '복용한 시간')}"><button class="btn btn-ghost" style="width:auto; padding:0 16px">${L('Took it earlier', '아까 복용')}</button></form>`}
+      ${logs.length ? `<div style="margin-top:12px">${logs.map(x => `<div class="spread" style="min-height:46px; border-top:1px solid var(--line); font-size:14px"><span class="num">${whenText(doseMs(x))}</span><button class="btn btn-sm btn-line" data-act="med-undo" data-id="${esc(x.id)}">${L('Remove', '삭제')}</button></div>`).join('')}</div>` : ''}`
+    : s.dots.some(Boolean) ? `<div class="med-h" role="img" aria-label="${L('Last 14 days', '최근 14일')}: ${statText(s)}">${s.dots.map(c => `<i class="${c}"></i>`).join('')}</div><p class="aim-s">${L('Last 14 days', '최근 14일')}: ${statText(s)}.</p>` : ''}
+    ${m.off ? '' : `<form id="mr-form" novalidate style="margin-top:16px"><label class="lab" for="mr-v">${n == null ? L('Track your supply (optional)', '남은 양 기록 (선택)') : L(`${n} left${dl != null ? `, about ${dl} ${dl === 1 ? 'day' : 'days'}` : ''}`, `${n}개 남음${dl != null ? `, 약 ${dl}일분` : ''}`)}</label><div class="qa" style="margin-top:8px"><input id="mr-v" class="input num" inputmode="decimal" autocomplete="off" placeholder="${n == null ? L('How many do you have?', '몇 개 있나요?') : L('Refilled? How many added', '새로 받은 개수')}"><button class="btn btn-ghost" aria-label="${L('Save', '저장')}">${I.plus}</button></div></form>`}
+    <div class="row" style="gap:10px; margin-top:18px"><button class="btn btn-ghost" style="flex:1" data-act="med-edit" data-id="${i}">${m.off ? L('Start again', '다시 시작') : L('Edit', '수정')}</button>${m.off ? '' : `<button class="btn btn-line" style="flex:1" data-act="med-stop" data-id="${i}">${L('Stop taking', '복용 중단')}</button>`}</div></div>`);
+}
+const reMed = () => { render(); const s = $('#layer [data-med]'); if (s) s.dataset.med === 'yday' ? openYday() : openMed(medSel); };
+function editMed(m) {
+  const s = m && [...m.sched].reverse().find(x => x.times.length);
+  me = m ? { ...m, times: s ? [...s.times] : m.prn ? [] : ['08:30'], days: s ? s.days : DAYS_ALL, end: m.end && m.end < iso(today0()) ? '' : m.end, count: medLeft(m), was: m } : { isNew: true, id: newId(), name: '', dose: '', note: '', prn: false, times: ['08:30'], days: DAYS_ALL, end: '', gap: null, max: null, per: 1, count: null };
+  me.pick = me.days !== DAYS_ALL; openMedEd(); if (!m) setTimeout(() => { const i = $('#me-n'); if (i) i.focus(); }, 60);
+}
+function openMedEd() {
+  const e = me, lab = (t, h) => `<div class="field"><span class="lab">${t}</span>${h}</div>`, inp = (id, t, v, x = '') => `<label class="field"><span class="lab">${t}</span><input id="${id}" class="input" value="${esc(v ?? '')}" autocomplete="off" ${x}></label>`, chip = (act, v, on, t) => `<button type="button" class="lc" data-act="${act}" data-v="${v}" aria-pressed="${on}">${t}</button>`;
+  const all = [...new Set([...MED_TIMES, ...e.times])].sort(), quiet = !e.prn && e.times.some(t => t > '18:15');
+  openSheet(`${sheetHead(L('Medication', '약'), e.isNew ? L('Add a medication', '약 추가') : L('Edit', '수정'))}<form id="me-form" novalidate>
+    ${inp('me-n', L('Name', '이름'), e.name, 'maxlength="80"')}${inp('me-d', L('How much (optional)', '용량 (선택)'), e.dose, `maxlength="80" placeholder="${L('e.g. 1 tablet, with food', '예: 1정, 식사와 함께')}"`)}
+    ${lab(L('When', '언제'), `<div class="wrap8">${chip('me-prn', '', !e.prn, L('On a schedule', '정해진 시간'))}${chip('me-prn', '1', e.prn, L('As needed', '필요할 때'))}</div>`)}
+    ${e.prn ? `<div class="times">${inp('me-gap', L('Hours between', '최소 간격 (시간)'), e.gap, 'inputmode="decimal"')}${inp('me-max', L('Most in 24 hours', '24시간 최대 횟수'), e.max, 'inputmode="numeric"')}</div><p class="muted" style="font-size:12px; margin:-8px 0 18px">${L('Copy these from the label or your prescription. Leave empty for no warning.', '라벨이나 처방전에 적힌 대로 입력하세요. 비워 두면 경고하지 않아요.')}</p>`
+    : `${lab(L('Times', '시간'), `<div class="wrap8">${all.map(t => chip('me-time', t, e.times.includes(t), fmtTime(t))).join('')}</div><div class="qa"><input id="me-t" class="input num" type="time" aria-label="${L('Another time', '다른 시간')}"><button type="button" class="btn btn-ghost" data-act="me-addt" aria-label="${L('Add this time', '이 시간 추가')}">${I.plus}</button></div><span class="muted" style="font-size:12px">${quiet ? L('Your iPhone reminders stop at 6:00 PM. For later times, add a Shortcut automation for that time.', '아이폰 알림은 오후 6시까지예요. 더 늦은 시간은 단축어 자동화를 추가하세요.') : L('Reminders come with your iPhone Shortcut ones, without the name.', '아이폰 단축어 알림과 함께, 약 이름 없이 알려 드려요.')}</span>`)}
+      ${lab(L('Days', '요일'), `<div class="wrap8">${chip('me-days', 'all', !e.pick, L('Every day', '매일'))}${chip('me-days', 'pick', e.pick, L('Pick days', '요일 선택'))}</div>${e.pick ? `<div class="dows">${[0, 1, 2, 3, 4, 5, 6].map(i => `<button type="button" data-act="me-dow" data-v="${i}" aria-pressed="${e.days.includes(String(i))}" aria-label="${L(DOWL_EN[i], DOW_KO[i] + '요일')}">${L(DOW_EN[i].slice(0, 2), DOW_KO[i])}</button>`).join('')}</div>` : ''}`)}
+      ${inp('me-end', L('Last day (optional)', '마지막 날 (선택)'), e.end, 'type="date"')}`}
+    <div class="times">${inp('me-c', L('How many you have', '남은 개수'), e.count, `inputmode="decimal" placeholder="${L('Optional', '선택')}"`)}${inp('me-p', L('Used each time', '한 번에 쓰는 개수'), e.per, 'inputmode="decimal"')}</div>
+    <p id="me-err" role="alert" style="margin:0 0 8px; min-height:18px; font-size:13px; color:var(--bad)"></p><button class="btn btn-primary btn-block">${L('Save', '저장')}</button>
+    ${!e.isNew && !Store.s.medLog.some(x => x.med === e.id) && !(Store.s.medUsed[e.id] || {}).any ? `<button type="button" class="btn btn-line btn-block" style="margin-top:10px; color:var(--bad)" data-act="med-del" data-id="${esc(e.id)}">${L('Delete, added by mistake', '잘못 추가해서 삭제')}</button>` : ''}</form>`);
+}
+function meSync() { if (!me) return; const v = (id, k) => { const x = $('#' + id); if (x) me[k] = x.value; }; v('me-n', 'name'); v('me-d', 'dose'); v('me-gap', 'gap'); v('me-max', 'max'); v('me-end', 'end'); v('me-c', 'count'); v('me-p', 'per'); }
+function saveMedEd() {
+  if (!me) return; meSync(); const e = me, w = e.was, ti = iso(today0()), err = m => { $('#me-err').textContent = m; }, name = e.name.trim().replace(/\s+/g, ' '), n = {};
+  if (!name) return err(L('Type its name.', '약 이름을 입력하세요.'));
+  for (const k of ['gap', 'max', 'count', 'per']) { const raw = String(e[k] ?? '').trim(), v = raw === '' ? null : Number(raw); if (v != null && !(v >= 0 && isFinite(v))) return err(L('Use plain numbers for amounts.', '개수는 숫자로 입력하세요.')); n[k] = v; }
+  if (n.gap > 168) return err(L('Hours between can be up to 168.', '간격은 최대 168시간까지예요.'));
+  if (n.max != null && (n.max < 1 || n.max % 1)) return err(L('Use a whole number for the most in 24 hours.', '24시간 최대 횟수는 정수로 입력하세요.'));
+  if (!e.prn && !e.times.length) return err(L('Pick at least one time.', '시간을 하나 이상 선택하세요.'));
+  if (!e.prn && !e.days) return err(L('Pick at least one day.', '요일을 하나 이상 선택하세요.'));
+  if (!e.prn && e.end && e.end < ti) return err(L('The last day has already passed.', '마지막 날이 이미 지났어요.'));
+  const times = e.prn ? [] : [...e.times].sort(), days = e.prn ? DAYS_ALL : e.days;
+  // past days never change; if today's dose is already logged, the new times start tomorrow, so it can't look untaken
+  const over = w && w.end && w.end < ti, base = !w ? [] : over ? w.sched.filter(s => s.from <= w.end).concat({ from: iso(addDays(fromIso(w.end), 1)), times: [], days: DAYS_ALL }) : w.sched, cur = base[base.length - 1];
+  const same = cur && cur.days === days && cur.times.join() === times.join(), logged = !!w && dosesOn(ti).some(x => x.m.id === w.id && x.log), from = logged ? iso(addDays(today0(), 1)) : ti;
+  const sched = same ? base : base.filter(s => s.from < from).concat({ from, times, days });
+  const left = w ? medLeft(w) : null, moved = !w || n.count !== left;
+  Med.save({ id: e.id, name, dose: e.dose.trim(), note: e.note || '', prn: !!e.prn, sched, end: e.prn ? '' : e.end || '', gap: e.prn ? n.gap || null : null, max: e.prn ? n.max : null, per: n.per || 1, count: moved || (w && w.per !== (n.per || 1)) ? n.count : w.count, asof: moved || (w && w.per !== (n.per || 1)) ? secNow() : w.asof, off: false, order: w ? w.order : Math.max(0, ...Store.s.meds.map(x => x.order)) + 1 });
+  me = null; closeSheet(); render(); toast(logged && !same ? L('Saved. The new times start tomorrow.', '저장됨. 새 시간은 내일부터예요.') : L('Saved', '저장됨'));
+}
+function logPrn(m, date, time) { Med.log([{ id: `${m.id}@${date}@${newId().slice(-8)}`, date, med: m.id, name: m.name, slot: '', time, st: 'taken', at: secNow() }]); }
+/* yesterday's schedule never changes today's: a stop or an edit starts from today, or tomorrow if today is already logged */
+function stopMed(m) {
+  const ti = iso(today0()), l = dosesOn(ti).filter(x => x.m.id === m.id), done = l.filter(x => x.log).map(x => x.t), n = l.length && done.length ? [{ from: ti, times: done, days: DAYS_ALL }, { from: iso(addDays(today0(), 1)), times: [], days: DAYS_ALL }] : [{ from: ti, times: [], days: DAYS_ALL }];
+  Med.save({ ...m, off: true, sched: m.sched.filter(s => s.from < ti).concat(n) });
+}
+const doseById = id => { const d = id.split('@')[1]; return dosesOn(d).find(x => x.id === id); };
+const MED_ACTS = {
+  'med-manage': openMeds, 'med-yday': openYday, 'med-new': () => editMed(null),
+  'med-open': el => openMed(el.dataset.id), 'med-edit': el => editMed(medById(el.dataset.id)),
+  'med-tick': el => { const x = doseById(el.dataset.id); if (!x) return; if (x.log && x.log.st === 'taken') Med.undo(x.id); else Med.mark([x], 'taken'); reMed(); },
+  'med-skip': el => { const x = doseById(el.dataset.id); if (x) Med.mark([x], 'skip'); reMed(); },
+  'med-undo': el => { Med.undo(el.dataset.id); reMed(); },
+  'med-all': el => { const l = dosesOn(el.dataset.d).filter(x => x.t === el.dataset.t && !x.log); if (l.length) Med.mark(l, 'taken'); reMed(); },
+  'med-skipday': el => { const l = dosesOn(el.dataset.d).filter(x => !x.log); if (l.length) Med.mark(l, 'skip'); closeSheet(); render(); },
+  'med-prn': el => {
+    const m = medById(el.dataset.id), s = prnState(m); if (!s.wait) { logPrn(m, iso(today0()), nowHM()); reMed(); return toast(L('Logged', '기록했어요')); }
+    medSel = m.id; openSheet(`${sheetHead(esc(m.name), L('Check before you log', '기록 전 확인'))}<p style="font-size:15px; line-height:1.5; margin:-4px 0 18px">${s.full ? L(`You've already logged ${s.n} in the last 24 hours. The most you entered is ${m.max}.`, `지난 24시간 동안 이미 ${s.n}번 기록했어요. 입력한 최대 횟수는 ${m.max}번이에요.`) : L(`This is sooner than the ${m.gap} hours you entered. Last logged: ${whenText(s.last)}.`, `입력한 간격 ${m.gap}시간보다 일러요. 마지막 기록: ${whenText(s.last)}.`)} ${L(`By your limits, the next one is after ${whenText(s.next)}.`, `입력한 기준으로 다음은 ${whenText(s.next)} 이후예요.`)}</p>
+      <button class="btn btn-primary btn-block" data-act="close">${L('Don\'t log', '기록 안 함')}</button><button class="btn btn-line btn-block" style="margin-top:10px" data-act="med-prn-yes" data-id="${esc(m.id)}">${L('I already took it, log it', '이미 복용함, 기록하기')}</button><p class="muted" style="font-size:12px; line-height:1.5; margin:14px 0 0">${L('Took more than the label allows? Call your pharmacist, doctor or Poison Control, 1-800-222-1222 in the US.', '라벨보다 많이 복용했다면 약사나 의사, 또는 미국 독극물 상담 전화 1-800-222-1222로 연락하세요.')}</p>`);
+  },
+  'med-prn-yes': el => { logPrn(medById(el.dataset.id), iso(today0()), nowHM()); closeSheet(); render(); toast(L('Logged', '기록했어요')); },
+  'med-stop': el => { stopMed(medById(el.dataset.id)); closeSheet(); render(); toast(L('Stopped. Its history stays.', '중단했어요. 기록은 남아 있어요.')); },
+  'med-del': el => { const id = el.dataset.id; if (!confirm(L('Delete this medication?', '이 약을 삭제할까요?'))) return; me = null; Store.s.meds = Store.s.meds.filter(m => m.id !== id); Store.save(); remote('removeMed', id); closeSheet(); render(); toast(L('Deleted', '삭제됨')); },
+  'me-prn': el => { meSync(); me.prn = !!el.dataset.v; if (!me.prn && !me.times.length) me.times = ['08:30']; openMedEd(); },
+  'me-time': el => { meSync(); const t = el.dataset.v; me.times = me.times.includes(t) ? me.times.filter(x => x !== t) : [...me.times, t]; openMedEd(); },
+  'me-addt': () => { const t = $('#me-t').value; if (!t) return toast(L('Pick a time first', '시간을 먼저 고르세요'), true); meSync(); if (!me.times.includes(t)) me.times.push(t); openMedEd(); },
+  'me-days': el => { meSync(); me.pick = el.dataset.v === 'pick'; if (!me.pick) me.days = DAYS_ALL; else if (me.days === DAYS_ALL) me.days = String(today0().getDay()); openMedEd(); },
+  'me-dow': el => { meSync(); const v = el.dataset.v; me.days = (me.days.includes(v) ? me.days.replace(v, '') : me.days + v).split('').sort().join(''); openMedEd(); },
+};
+document.addEventListener('submit', e => {
+  const f = { 'me-form': saveMedEd,
+    'mt-form': () => { const t = $('#mt-v').value, m = medById(medSel); if (!t) return toast(L('Pick the time you took it', '복용한 시간을 고르세요'), true); const d = t > nowHM() ? iso(addDays(today0(), -1)) : iso(today0()); logPrn(m, d, t); reMed(); toast(d === iso(today0()) ? L('Logged', '기록했어요') : L('Logged for yesterday', '어제로 기록했어요')); },
+    'mr-form': () => { const m = medById(medSel), raw = $('#mr-v').value.trim(), v = Number(raw); if (!raw || !(v >= 0 && isFinite(v))) return toast(L('Type a number', '숫자를 입력하세요'), true); Med.save({ ...m, count: (medLeft(m) || 0) + v, asof: secNow() }); reMed(); toast(L('Supply updated', '남은 양을 업데이트했어요')); } }[e.target.id];
+  if (f) { e.preventDefault(); f(); }
+});
+/* Progress, Health */
+function medHealth(days) {
+  const l = Store.s.meds.map(m => [m, medStats(m, days)]).filter(([m, s]) => s.taken + s.skip + s.open), prn = Store.s.meds.map(m => [m, Store.s.medLog.filter(x => x.med === m.id && !x.slot && x.date > iso(addDays(today0(), -days))).length]).filter(x => x[1]);
+  if (!l.length && !prn.length) return '';
+  return `<section class="card wide rise" style="animation-delay:.2s"><div class="card-h"><h2>${L('Medications', '약')}</h2><span class="muted" style="font-size:12px">${L(`${days / 7} weeks`, `${days / 7}주`)}</span></div>${l.map(([m, s]) => `<div style="padding:9px 0"><div class="spread" style="font-size:14px"><span>${esc(m.name)}</span><span class="muted num" style="font-size:12px; text-align:right">${statText(s)}</span></div><div class="bar" style="margin-top:7px"><i data-w="${s.taken / (s.taken + s.skip + s.open) * 100}" style="background:${MED_C}"></i></div></div>`).join('')}${prn.map(([m, n]) => `<div class="spread" style="font-size:14px; padding:9px 0"><span>${esc(m.name)} <span class="muted">· ${L('as needed', '필요할 때')}</span></span><span class="muted num" style="font-size:12px">${L(`${n} logged`, `${n}번 기록`)}</span></div>`).join('')}</section>`;
 }
 
 /* ---------- plan: calendar + to-dos ---------- */
@@ -2403,6 +2596,7 @@ const AUTO = {
   weights: { name: ['A lifting session is finished', '웨이트 운동 완료'], on: d => 'ABL'.includes(trainCode(d) || '-') || AUTO.weights.done(d), done: d => wkOn(d).some(w => w.session !== 'C' && w.ex.some(e => !isCardio(e))) },
   cardio: { name: ['A session with cardio is finished', '유산소 포함 운동 완료'], on: d => !!trainCode(d) || AUTO.cardio.done(d), done: d => wkOn(d).some(w => w.ex.some(isCardio)) },
 };
+AUTO.meds = { name: ['The day\'s medications are logged', '그날의 약 기록 완료'], on: () => true, done: d => medDone(d) };
 const dueOn = (r, d) => d >= r.start && (!r.end || d <= r.end) && r.days.includes(String(fromIso(d).getDay()));
 function todoIndex() { const m = {}; Store.s.todos.forEach(t => (m[t.date] = m[t.date] || []).push(t)); return m; }
 function dayItems(d, idx = todoIndex()) {
@@ -2609,7 +2803,7 @@ const PLAN_ACTS = {
   'pl-nav': el => { const c = fromIso(pl.at || plDay()); pl.at = iso(new Date(c.getFullYear(), c.getMonth() + +el.dataset.d, 1)); render(); },
   'pl-day': el => { pl.d = el.dataset.d === iso(today0()) ? null : el.dataset.d; pl.at = null; render(); },
   'pl-tick': el => { const t = Todo.find(el.dataset.id); if (!t) return; const done = t.st === 'done';
-    if (t.self) return toast(L(`Ticked from your ${t.auto === 'protein' ? 'food log' : 'workout log'}`, `${t.auto === 'protein' ? '식사' : '운동'} 기록에서 자동으로 완료됐어요`));
+    if (t.self) { const [a, b] = t.auto === 'protein' ? ['food log', '식사'] : t.auto === 'meds' ? ['medications', '약'] : ['workout log', '운동']; return toast(L(`Ticked from your ${a}`, `${b} 기록에서 자동으로 완료됐어요`)); }
     const row = { id: t.id, date: t.date, list: t.list, title: t.title, time: t.time || '', st: done ? 'open' : 'done', rid: t.rid || '', ev: t.ev || '' };
     Todo.save(row); const stepped = Aim.fromTodo(row, !done); render();
     if (!done && !stepped && !dayItems(plDay()).some(x => x.st !== 'done')) toast(L('Everything done. Nice work.', '모두 끝냈어요. 수고했어요.')); },
@@ -2994,7 +3188,7 @@ function openDrinks() {
 /* reminders: the choices live in the Sheet (Profile tab); an iPhone Shortcut asks the receiver what's due.
    Times must match SLOTS in apps-script-steps/Code.gs */
 const REM_SLOTS = ['08:30', '11:30', '13:30', '15:00', '18:00'];
-const remNow = () => ({ sleep: true, water: true, food: true, levels: [500, 1000, 1500], pause: '', ...(Store.s.reminders || {}) });
+const remNow = () => ({ sleep: true, water: true, food: true, meds: true, levels: [500, 1000, 1500], pause: '', ...(Store.s.reminders || {}) });
 function saveRem(patch) { Store.s.reminders = { ...remNow(), ...patch, lang: P.lang }; Store.save(); remote('setReminders', Store.s.reminders); }
 function openReminders() {
   const r = remNow(), ti = iso(today0()), li = (en, ko) => `<li style="margin:0 0 10px">${L(en, ko)}</li>`, off = r.pause === ti;
@@ -3004,6 +3198,7 @@ function openReminders() {
     <section class="card flat" style="padding:4px 18px">
       ${tog('sleep', L('Sleep check-in', '수면 체크인'), fmtTime('08:30'))}
       ${tog('food', L('Lunch and dinner', '점심과 저녁'), `${fmtTime('13:30')} · ${fmtTime('18:00')}`)}
+      ${meds().length ? tog('meds', L('Medications', '약'), L('With the reminders below, never by name', '아래 시간에, 약 이름 없이')) : ''}
       ${tog('water', L('Water', '물'), L('Only if you\'re under these amounts', '아래 양보다 적을 때만'))}
       ${r.water ? ['11:30', '15:00', '18:00'].map((t, i) => `<div class="rem-row"><span class="num">${fmtTime(t)}</span><div class="mini-step" style="width:150px; height:40px"><button data-act="rem-lv" data-i="${i}" data-d="-250" aria-label="-250 ml">${I.minus}</button><span>${liters(r.levels[i])}<small>L</small></span><button data-act="rem-lv" data-i="${i}" data-d="250" aria-label="+250 ml">${I.plus}</button></div></div>`).join('') : ''}
     </section>
@@ -3021,7 +3216,7 @@ function openReminders() {
 }
 /* what's still on this phone and not in the Sheet yet */
 function openSync() {
-  const name = { logFluid: ['Drink', '음료'], undoFluid: ['Undo drink', '음료 취소'], logFood: ['Food', '음식'], removeFood: ['Food removed', '음식 삭제'], saveCheckin: ['Check-in', '체크인'], logWorkout: ['Workout', '운동'], setPlanStatus: ['Workout done', '운동 완료'], setWeight: ['Lift weight', '운동 중량'], setGrocery: ['Groceries', '장보기'], saveMyMeal: ['My meal', '내 식단'], removeMyMeal: ['Meal removed', '식단 삭제'], saveTodo: ['To-do', '할 일'], removeTodo: ['To-do removed', '할 일 삭제'], saveRoutine: ['Routine', '루틴'], removeRoutine: ['Routine removed', '루틴 삭제'], saveList: ['List', '목록'], saveAim: ['Goal', '목표'], saveArea: ['Goal category', '목표 분류'], saveCheck: ['Sunday check', '일요일 점검'] };
+  const name = { saveMed: ['Medication', '약'], removeMed: ['Medication deleted', '약 삭제'], saveDoses: ['Medication log', '약 기록'], removeDose: ['Medication log undone', '약 기록 취소'], logFluid: ['Drink', '음료'], undoFluid: ['Undo drink', '음료 취소'], logFood: ['Food', '음식'], removeFood: ['Food removed', '음식 삭제'], saveCheckin: ['Check-in', '체크인'], logWorkout: ['Workout', '운동'], setPlanStatus: ['Workout done', '운동 완료'], setWeight: ['Lift weight', '운동 중량'], setGrocery: ['Groceries', '장보기'], saveMyMeal: ['My meal', '내 식단'], removeMyMeal: ['Meal removed', '식단 삭제'], saveTodo: ['To-do', '할 일'], removeTodo: ['To-do removed', '할 일 삭제'], saveRoutine: ['Routine', '루틴'], removeRoutine: ['Routine removed', '루틴 삭제'], saveList: ['List', '목록'], saveAim: ['Goal', '목표'], saveArea: ['Goal category', '목표 분류'], saveCheck: ['Sunday check', '일요일 점검'] };
   const l = Q.all(), bad = l.some(o => o.bad);
   openSheet(`${sheetHead(L('Sync', '동기화'), bad ? L('Some changes weren\'t saved', '저장되지 않은 변경이 있어요') : L('Waiting for a connection', '연결을 기다리는 중'))}
     <p class="muted" style="margin:0 0 12px; font-size:14px">${bad ? L('They\'re still on this phone. Try again, or remove the ones that keep failing.', '아직 이 기기에 있어요. 다시 시도하거나 계속 실패하는 항목을 지울 수 있어요.') : L('These are safe on this phone and will save on their own.', '이 기기에 안전하게 있고 자동으로 저장돼요.')}</p>
@@ -3173,7 +3368,7 @@ function calToast(p, r) {
 /* ---------- events ---------- */
 const H = {
   ...PLAN_ACTS,
-  ...GOAL_ACTS,
+  ...GOAL_ACTS, ...MED_ACTS,
   go: el => { if (el.dataset.v) setProgView(el.dataset.v); closeSheet(true); go(el.dataset.to); },
   close: () => { closeSheet(); render(); }, // an active session stays saved; Resume brings it back
   resume: () => openWorkout(),
