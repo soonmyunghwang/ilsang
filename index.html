@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src https://fonts.gstatic.com https://cdn.jsdelivr.net; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src https://fonts.gstatic.com https://cdn.jsdelivr.net; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
 <link rel="manifest" href="manifest.json">
@@ -398,6 +398,9 @@ main{min-width:0}
 .rest button{color:var(--on-dark-muted); font:500 13px var(--sans)}
 .toast{position:fixed; z-index:60; left:50%; bottom:calc(98px + var(--safe-b)); transform:translate(-50%, 20px); opacity:0; background:var(--ink); color:var(--paper); padding:12px 16px; border-radius:14px; font:500 13px var(--sans); display:flex; gap:10px; align-items:center; transition:transform .35s var(--ease), opacity .35s; pointer-events:none; max-width:calc(100vw - 32px); box-shadow:0 14px 30px -12px rgba(0,0,0,.45)}
 .toast.on{transform:translate(-50%,0); opacity:1}
+#sync{position:fixed; z-index:40; bottom:calc(98px + var(--safe-b)); left:50%; transform:translateX(-50%); min-height:36px; box-shadow:0 4px 16px rgb(0 0 0/.12); padding:6px 14px; border:1px solid var(--line); border-radius:99px; background:var(--card); color:var(--ink); font:500 12.5px/1.2 var(--sans); white-space:nowrap; cursor:pointer}
+#sync[hidden]{display:none}
+#sync.bad{color:var(--bad)}
 .toast svg{width:18px; height:18px; color:var(--good); flex:none}
 .summary-hero{background:var(--dark); color:var(--on-dark); border-radius:var(--r-l); padding:24px; margin-bottom:14px}
 .summary-hero h3{font:300 36px/1.05 var(--display); margin:8px 0 18px; letter-spacing:-.012em}
@@ -701,7 +704,7 @@ main{min-width:0}
   .sheet{left:50%; right:auto; width:540px; transform:translate(-50%,100%)}
   .sheet.open{transform:translate(-50%,0)}
   .sheet.full{top:24px; bottom:24px; border-radius:28px; width:640px; max-height:none}
-  .toast{bottom:32px}
+  .toast, #sync{bottom:32px}
 }
 @media (max-width:420px){
   .kpi b{font-size:24px}
@@ -734,6 +737,7 @@ main{min-width:0}
 <nav class="tabbar" id="tabbar" aria-label="Main"></nav>
 <div id="layer"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<button id="sync" data-act="sync" hidden></button>
 
 <script>
 /* Ilsang at its own address: sends each google.script.run call to the data service with the private key
@@ -742,7 +746,8 @@ window.ILSANG_HOSTED = true;
 (() => {
   const API = 'https://script.google.com/macros/s/AKfycbzB7B_q_1ESqaZ2yUPhQWomHk47thkmg2stFeUm_wkOo4DtzN-r5QtIt0ItjL1J8Pmwiw/exec', KEY = 'ilsang.key';
   const get = () => { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } };
-  const post = (key, fn, args) => fetch(API, { method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ key, fn, args }) }).then(r => r.json());
+  const post = (key, fn, args) => fetch(API, { method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ key, fn, args }),
+    keepalive: fn === 'runOps' && JSON.stringify(args).length < 5e4, signal: window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(6e4) : undefined }).then(r => r.json());
   const call = async (fn, args, ok, fail) => {
     const key = get(); let r;
     try {
@@ -782,6 +787,13 @@ window.ILSANG_HOSTED = true;
     });
   }
   document.addEventListener('DOMContentLoaded', () => { if (!get()) lock(false); });
+  /* keeps the app on this device; a new version loads the next time Ilsang comes back to the front */
+  if ('serviceWorker' in navigator) {
+    let updated = false;
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+    navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'updated') updated = true; });
+    document.addEventListener('visibilitychange', () => { if (updated && document.visibilityState === 'visible' && !document.querySelector('#layer .sheet, #lock')) location.reload(); });
+  }
 })();
 </script>
 <script>
@@ -1097,19 +1109,59 @@ const Store = {
 /* Live mode: served by Apps Script, so google.script.run talks to the Sheet.
    Every write updates the screen first, then saves to the Sheet in the background. */
 const LIVE = !!(window.google && google.script && google.script.run);
-let pending = 0;
+let pending = 0, writes = 0, wantRefresh = 0; // wantRefresh: 1 = quiet, 2 = asked for by the user
+/* Saves wait here, on the device, until the Sheet confirms them, so closing the app or losing signal never drops one.
+   Calendar changes and lookups aren't queued: they need a connection and answer right away. */
+const QUEUED = ['setChoice', 'logFood', 'removeFood', 'saveCheckin', 'logFluid', 'undoFluid', 'logWorkout', 'setWeight', 'setGrocery', 'setGoals', 'setReminders', 'setMissing', 'saveMyMeal', 'removeMyMeal'];
+const Q = {
+  key: 'ilsang.queue.v1', mem: [], sending: false, fails: 0, timer: 0, tick: 0,
+  all() { try { return JSON.parse(localStorage.getItem(this.key)) || []; } catch (e) { return this.mem; } },
+  put(l) { this.mem = l; try { localStorage.setItem(this.key, JSON.stringify(l)); } catch (e) {} this.show(); },
+  live() { return this.all().filter(o => !o.bad); },
+  add(fn, args) { writes++; this.put(this.all().concat({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), t: Date.now(), fn, args })); this.later(250); return Promise.resolve(true); },
+  later(ms) { clearTimeout(this.timer); this.timer = setTimeout(() => this.flush(), ms); },
+  flush() {
+    clearTimeout(this.timer);
+    if (!LIVE || this.sending) return;
+    const batch = this.live().slice(0, 20); if (!batch.length) return settle();
+    this.sending = true;
+    google.script.run.withSuccessHandler(res => {
+      this.sending = false; this.fails = 0;
+      const by = {}; (res || []).forEach(r => { by[r.id] = r; });
+      const failed = (res || []).some(r => r.error);
+      this.put(this.all().filter(o => !(by[o.id] && by[o.id].ok)).map(o => by[o.id] ? { ...o, n: (o.n || 0) + 1, bad: (o.n || 0) >= 2 } : o));
+      if (failed) this.later(3000); else this.flush();
+    }).withFailureHandler(() => {
+      this.sending = false; this.fails++; this.show();
+      if (wantRefresh === 2) { wantRefresh = 1; toast(L('No connection. Your changes are safe on this phone.', '연결이 없어요. 변경 내용은 이 기기에 안전하게 저장돼 있어요.'), true); }
+      this.later(Math.min(5000 * 2 ** (this.fails - 1), 120000));
+    }).runOps(batch.map(({ id, fn, args }) => ({ id, fn, args })));
+  },
+  /* the small pill above the tab bar: only when something has waited a while or couldn't be saved */
+  show() {
+    clearTimeout(this.tick);
+    const el = document.getElementById('sync'), l = this.all(); if (!el) return;
+    const bad = l.filter(o => o.bad).length, wait = l.length - bad, slow = wait && (this.fails > 0 || navigator.onLine === false || Date.now() - l.find(o => !o.bad).t > 15000);
+    el.hidden = !(bad || slow); el.classList.toggle('bad', !!bad);
+    el.textContent = bad ? L(`${bad} not saved`, `${bad}개 저장 실패`) : L(`${wait} waiting to sync`, `${wait}개 동기화 대기`);
+    if (wait) this.tick = setTimeout(() => this.show(), 3000);
+  },
+};
+/* a refresh that had to wait for saves runs once they're all in */
+function settle() { if (wantRefresh && !pending && !Q.sending && !Q.live().length) { const m = wantRefresh === 2; wantRefresh = 0; refresh(m); } }
 function remote(fn, ...args) {
   if (!LIVE) return Promise.resolve(null);
-  pending++;
+  if (QUEUED.includes(fn)) return Q.add(fn, args);
+  pending++; writes++;
   return new Promise((res, rej) => google.script.run
-    .withSuccessHandler(v => { pending--; res(v); })
-    .withFailureHandler(e => { pending--; toast(L('Couldn\'t save to your Sheet. Check your connection and try again.', '시트에 저장하지 못했어요. 연결을 확인하고 다시 시도해 주세요.'), true); rej(e); })[fn](...args));
+    .withSuccessHandler(v => { pending--; writes++; res(v); settle(); })
+    .withFailureHandler(e => { pending--; writes++; toast(L('That needs a connection. Check it and try again.', '연결이 필요해요. 확인하고 다시 시도해 주세요.'), true); rej(e); refresh(); })[fn](...args));
 }
 const Api = {
   checkinFor(date) { return Store.s.checkins.find(c => c.date === date) || null; },
   setGoals(list) { Store.s.goals = GOALS.map(g => g[0]).filter(id => list.includes(id)); Store.save(); remote('setGoals', Store.s.goals, GOALS.filter(g => Store.s.goals.includes(g[0])).map(g => g[1]), kcalTarget()); },
   saveCheckin(c) { Store.s.checkins = Store.s.checkins.filter(x => x.date !== c.date).concat(c).sort((a, b) => a.date.localeCompare(b.date)); Store.save(); remote('saveCheckin', c); },
-  setPlanStatus(id, status, patch = {}) { const p = Store.s.plan.find(x => x.id === id); Object.assign(p, patch, { status }); Store.save(); const exList = status === 'approved' ? sessionTargets(p.session, false, p.quick).map(e => `${e.name} ${e.minutes ? e.reps + ' min' : e.timed ? `${e.sets}x${e.reps}s` : `${e.sets}x${e.reps}${e.w ? ` @ ${e.w} lb${e.each ? ' each' : ''}` : ''}`}`) : null;
+  setPlanStatus(id, status, patch = {}) { const p = Store.s.plan.find(x => x.id === id); Object.assign(p, patch, { status }); Store.save(); if (LIVE && status === 'done') return { p, r: Q.add('setPlanStatus', [id, 'done', null, null]) }; const exList = status === 'approved' ? sessionTargets(p.session, false, p.quick).map(e => `${e.name} ${e.minutes ? e.reps + ' min' : e.timed ? `${e.sets}x${e.reps}s` : `${e.sets}x${e.reps}${e.w ? ` @ ${e.w} lb${e.each ? ' each' : ''}` : ''}`}`) : null;
     const r = remote('setPlanStatus', id, status, patch.date ? patch : null, exList).then(v => { if (v) { p.eventId = v.eventId; Store.save(); } return v; }); return { p, r }; },
   setQuick(id, on) { const p = Store.s.plan.find(x => x.id === id); const [h, m] = p.start.split(':').map(Number); const e = h * 60 + m + (on ? 30 : PROGRAM[p.session].mins) + 5;
     p.quick = on; p.end = `${pad(Math.floor(e / 60) % 24)}:${pad(e % 60)}`; Store.save();
@@ -2156,6 +2208,16 @@ function openReminders() {
     </ol>${fld('rm-url', Store.s.stepsUrl, L('Address', '주소'))}${fld('rm-tok', Store.s.stepsToken, L('Token (keep private)', '토큰 (비공개)'))}
     <div class="row" style="gap:10px; margin-top:14px"><button class="btn btn-sm btn-ink" data-act="steps-copy" data-f="rm-url">${L('Copy address', '주소 복사')}</button><button class="btn btn-sm btn-ghost" data-act="steps-copy" data-f="rm-tok">${L('Copy token', '토큰 복사')}</button></div></details>`);
 }
+/* what's still on this phone and not in the Sheet yet */
+function openSync() {
+  const name = { logFluid: ['Drink', '음료'], undoFluid: ['Undo drink', '음료 취소'], logFood: ['Food', '음식'], removeFood: ['Food removed', '음식 삭제'], saveCheckin: ['Check-in', '체크인'], logWorkout: ['Workout', '운동'], setPlanStatus: ['Workout done', '운동 완료'], setWeight: ['Lift weight', '운동 중량'], setGrocery: ['Groceries', '장보기'], saveMyMeal: ['My meal', '내 식단'], removeMyMeal: ['Meal removed', '식단 삭제'] };
+  const l = Q.all(), bad = l.some(o => o.bad);
+  openSheet(`${sheetHead(L('Sync', '동기화'), bad ? L('Some changes weren\'t saved', '저장되지 않은 변경이 있어요') : L('Waiting for a connection', '연결을 기다리는 중'))}
+    <p class="muted" style="margin:0 0 12px; font-size:14px">${bad ? L('They\'re still on this phone. Try again, or remove the ones that keep failing.', '아직 이 기기에 있어요. 다시 시도하거나 계속 실패하는 항목을 지울 수 있어요.') : L('These are safe on this phone and will save on their own.', '이 기기에 안전하게 있고 자동으로 저장돼요.')}</p>
+    <section class="card flat" style="padding:4px 18px">${l.map(o => `<div style="display:flex; justify-content:space-between; padding:12px 0; font-size:14px"><span>${L(...(name[o.fn] || ['Setting', '설정']))}</span><span class="${o.bad ? '' : 'muted'}" style="${o.bad ? 'color:var(--bad)' : ''}">${o.bad ? L('Not saved', '저장 실패') : fmtTime(new Date(o.t).toTimeString().slice(0, 5))}</span></div>`).join('')}</section>
+    <button class="btn btn-primary btn-block" style="margin-top:14px" data-act="sync-now">${L('Try now', '지금 시도')}</button>
+    ${bad ? `<button class="btn btn-line btn-block" style="margin-top:10px" data-act="sync-drop">${L('Remove the ones not saved', '저장 실패 항목 지우기')}</button>` : ''}`);
+}
 /* only in the old, Google-signed-in app: hands over the private key for the new address */
 function openNewHome() {
   openSheet(`${sheetHead(L('New address', '새 주소'), L('Getting your key…', '키를 가져오는 중…'))}`);
@@ -2399,6 +2461,9 @@ const H = {
   shake: () => { Api.logFluid('shake', 300); render(); toast(L('Protein shake logged · 24 g protein', '단백질 쉐이크 기록 · 단백질 24g')); },
   refresh: () => { closeSheet(); refresh(true); },
   retry: () => refresh(true),
+  sync: () => openSync(),
+  'sync-now': () => { Q.put(Q.all().map(o => ({ ...o, bad: false, n: 0 }))); closeSheet(); refresh(true); },
+  'sync-drop': () => { Q.put(Q.all().filter(o => !o.bad)); closeSheet(); refresh(); },
   reset: () => { Store.reset(); closeSheet(); lastWaterMl = null; render(true); toast(L('Sample data reset', '샘플 데이터 초기화됨')); },
 };
 document.addEventListener('click', e => {
@@ -2439,11 +2504,15 @@ function screenMsg(title, body, action) {
 }
 function refresh(manual) {
   if (!LIVE) return;
+  const later = () => { wantRefresh = Math.max(wantRefresh, manual ? 2 : 1); };
+  if (pending || Q.sending || Q.live().length) { later(); Q.flush(); return; } // saves go first, so the Sheet can't overwrite them
+  const seen = writes;
   google.script.run.withSuccessHandler(st => {
-    if (pending > 0) return; // a save is still in flight; the next refresh picks it up
-    if (st.name && !P.name) { P.name = st.name; savePrefs(); }
+    if (seen !== writes) { later(); Q.flush(); return; } // something was logged meanwhile: this copy is already old
+    const before = JSON.stringify(Store.s), named = st.name && !P.name;
+    if (named) { P.name = st.name; savePrefs(); }
     Store.s = norm(st); Store.save();
-    if (!$('#layer .sheet')) render();
+    if ((named || JSON.stringify(Store.s) !== before) && !$('#layer .sheet')) render();
     if (manual) toast(L('Up to date with your Sheet', '시트와 동기화됨'));
   }).withFailureHandler(e => {
     if (!Store.s) screenMsg(L('Couldn\'t reach your Sheet', '시트에 연결하지 못했어요'), esc(e && e.message || e), `<button class="btn btn-primary" data-act="retry">${L('Try again', '다시 시도')}</button>`);
@@ -2457,7 +2526,16 @@ if (LIVE) {
   Store.s = Store.cached(); if (Store.s) norm(Store.s);
   if (Store.s) render(); else { screenMsg(L('Loading your day…', '오늘을 불러오는 중…'), ''); }
   refresh();
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && pending === 0 && !$('#layer .sheet')) refresh(); });
+  let shown = iso(today0());
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return Q.flush(); // leaving: send what's waiting now
+    if ($('#layer .sheet')) return Q.flush();
+    if (Store.s && shown !== iso(today0())) { shown = iso(today0()); render(); }
+    refresh();
+  });
+  window.addEventListener('online', () => { Q.fails = 0; Q.flush(); });
+  window.addEventListener('offline', () => Q.show());
+  Q.show();
 } else {
   Store.load();
   render();
