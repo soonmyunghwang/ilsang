@@ -828,6 +828,23 @@ main{min-width:0}
 .aim-g .aim-a + .aim-row{border-top:0}
 .aim-row > button:first-child{flex:1; min-width:0; min-height:44px; text-align:left; font-size:14px; line-height:1.35; padding:6px 8px 6px 0; overflow-wrap:anywhere}
 .aim-row .ibtn{margin:0 -12px 0 0}
+/* money */
+.mo-t{font:300 38px/1.1 var(--display); letter-spacing:-.012em; margin:4px 0 6px}
+.mo-r{display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; min-height:48px; padding:8px 0; border-top:1px solid var(--line); text-align:left; font-size:14px; line-height:1.4}
+.mo-r > span:first-child{min-width:0; overflow-wrap:anywhere}
+.mo-r > span:last-child{flex:none; text-align:right}
+.mo-r small{display:block; font-size:12px; color:var(--muted)}
+.mo-in{padding-left:14px}
+.mo-in + .acts{display:flex; flex-wrap:wrap; gap:8px; padding:6px 0 14px 14px}
+.mo-in + .acts .btn-sm{height:44px}
+.mo-ch{width:16px; height:16px; vertical-align:-3px; margin-left:4px; transition:transform .2s; color:var(--muted)}
+[aria-expanded="true"] .mo-ch{transform:rotate(180deg)}
+.mo-m{position:relative; margin-top:8px}
+.mo-m > b{position:absolute; top:-4px; width:2px; height:12px; margin-left:-1px; border-radius:1px; background:var(--ink)}
+.mo-n{display:block; padding:12px 0; border-top:1px solid var(--line); color:inherit; text-decoration:none}
+.mo-n b{display:block; font-weight:500; font-size:15px; line-height:1.4}
+.mo-n span{display:block; font-size:13px; line-height:1.5; color:var(--muted); margin-top:3px}
+.card-h + .mo-r, .card-h + .mo-n{border-top:0}
 /* medications */
 .med-g{border-top:1px solid var(--line); padding:8px 0 4px; margin-top:6px}
 .med-g .btn-sm{height:40px}
@@ -1284,7 +1301,7 @@ const GROUP_KO = { Protein: '단백질', Produce: '채소 · 과일', 'Cans and 
 const SLOT_KO = { Breakfast: '아침', Lunch: '점심', Dinner: '저녁' };
 
 /* ---------- data layer ---------- */
-const norm = s => { s.meds = s.meds || []; s.medLog = s.medLog || []; s.medOld = s.medOld || {}; s.medUsed = s.medUsed || {}; s.aims = s.aims || []; s.areas = s.areas || []; s.checks = s.checks || []; s.lists = s.lists || []; s.routines = s.routines || []; s.todos = s.todos || []; s.trainDays = s.trainDays || {}; s.doneDays = s.doneDays || {}; s.myMeals = s.myMeals || []; s.steps = s.steps || {}; s.foods = s.foods || []; s.program = s.program || {}; s.fluids = s.fluids || []; s.weights = s.weights || {}; s.missing = s.missing || {}; return s; };
+const norm = s => { s.accts = s.accts || []; s.holds = s.holds || []; s.mchecks = s.mchecks || []; s.mnews = s.mnews || []; s.money = { targets: {}, goals: {}, ...s.money }; s.meds = s.meds || []; s.medLog = s.medLog || []; s.medOld = s.medOld || {}; s.medUsed = s.medUsed || {}; s.aims = s.aims || []; s.areas = s.areas || []; s.checks = s.checks || []; s.lists = s.lists || []; s.routines = s.routines || []; s.todos = s.todos || []; s.trainDays = s.trainDays || {}; s.doneDays = s.doneDays || {}; s.myMeals = s.myMeals || []; s.steps = s.steps || {}; s.foods = s.foods || []; s.program = s.program || {}; s.fluids = s.fluids || []; s.weights = s.weights || {}; s.missing = s.missing || {}; linkAims(s); return s; };
 const Store = {
   s: null,
   key() { return LIVE ? 'ilsang.live.v1' : 'kept.v2'; },
@@ -1299,7 +1316,7 @@ const LIVE = !!(window.google && google.script && google.script.run);
 let pending = 0, writes = 0, wantRefresh = 0; // wantRefresh: 1 = quiet, 2 = asked for by the user
 /* Saves wait here, on the device, until the Sheet confirms them, so closing the app or losing signal never drops one.
    Calendar changes and lookups aren't queued: they need a connection and answer right away. */
-const QUEUED = ['setChoice', 'logFood', 'removeFood', 'saveCheckin', 'logFluid', 'undoFluid', 'logWorkout', 'setWeight', 'setGrocery', 'setGoals', 'setReminders', 'setMissing', 'saveMyMeal', 'removeMyMeal', 'saveTodo', 'removeTodo', 'saveRoutine', 'removeRoutine', 'saveList', 'saveAim', 'saveArea', 'saveCheck', 'saveMed', 'removeMed', 'saveDoses', 'removeDose'];
+const QUEUED = ['setChoice', 'logFood', 'removeFood', 'saveCheckin', 'logFluid', 'undoFluid', 'logWorkout', 'setWeight', 'setGrocery', 'setGoals', 'setReminders', 'setMissing', 'saveMyMeal', 'removeMyMeal', 'saveTodo', 'removeTodo', 'saveRoutine', 'removeRoutine', 'saveList', 'saveAim', 'saveArea', 'saveCheck', 'saveMed', 'removeMed', 'saveDoses', 'removeDose', 'setMoney', 'saveAccount', 'removeAccount', 'saveHolding', 'removeHolding', 'saveMoneyCheck'];
 const Q = {
   key: 'ilsang.queue.v1', mem: [], sending: false, fails: 0, timer: 0, tick: 0,
   all() { try { return JSON.parse(localStorage.getItem(this.key)) || []; } catch (e) { return this.mem; } },
@@ -1800,7 +1817,7 @@ function checkStamps() {
   if (fresh.length) setTimeout(() => toast(L(`New stamp: ${fresh.map(s => s.name).join(', ')}`, `새 스탬프: ${fresh.map(s => s.name).join(', ')}`)), 2800);
 }
 /* ---------- the world: XP, levels, weekly challenges and rest days, all worked out from what's already logged ---------- */
-const XP = { workout: 30, water: 20, steps: 20, checkin: 10, food: 10, todo: 5, challenge: 50, step: 40, check: 20, med: 10 }, TODO_CAP = 10, REST_MAX = 3, CH_FROM = '2026-12-21';
+const XP = { workout: 30, water: 20, steps: 20, checkin: 10, food: 10, todo: 5, challenge: 50, step: 40, check: 20, med: 10, money: 20 }, TODO_CAP = 10, REST_MAX = 3, CH_FROM = '2026-12-21';
 /* check-in streak with rest days: one is added in the first week and every Monday after, up to three; a missed day uses one */
 function streakInfo() {
   const set = new Set(Store.s.checkins.map(c => c.date)), ds = [...set].sort(), ti = iso(today0()), used = new Set();
@@ -1848,7 +1865,7 @@ const levelNeeds = lv => 75 + 25 * lv; // level 1 to 2 takes 100 XP, and each le
 function worldState() {
   const log = worldLog(), now = iso(mondayOf(today0())), first = now < CH_FROM ? CH_FROM : now;
   let won = 0; for (let m = CH_FROM; m <= now; m = iso(addDays(fromIso(m), 7))) won += challengesFor(m, log).filter(c => c.got).length;
-  const c = { workout: log.workout.length, water: log.water.length, steps: log.steps.length, checkin: log.checkin.length, food: log.food.length, todo: sum(Object.values(log.done).map(n => Math.min(n, TODO_CAP))), challenge: won, step: aimSteps().length, check: Store.s.checks.length, med: medDays().length };
+  const c = { workout: log.workout.length, water: log.water.length, steps: log.steps.length, checkin: log.checkin.length, food: log.food.length, todo: sum(Object.values(log.done).map(n => Math.min(n, TODO_CAP))), challenge: won, step: aimSteps().length, check: Store.s.checks.length, med: medDays().length, money: Store.s.mchecks.length };
   const total = Object.keys(XP).reduce((a, k) => a + XP[k] * c[k], 0);
   let lv = 1, xp = total; while (xp >= levelNeeds(lv)) xp -= levelNeeds(lv++);
   const miles = journey().miles, n = { yard: c.workout, pond: c.water, road: Math.floor(miles), garden: c.food, study: sum(Object.values(log.done)), lamp: c.checkin + log.bed.length, peak: c.step }, st = {};
@@ -1915,7 +1932,7 @@ function worldCard() {
     <div class="bar milestone" style="margin:10px 0 12px"><i data-w="${w.xp / w.need * 100}"></i></div>${worldArt(w, g)}
     <div class="world-info" aria-live="polite">${info}${k === 'peak' ? `<button class="link" style="min-height:44px; display:flex" data-act="to-goals">${L('Open your goals', '목표 보기')}</button>` : ''}</div>
     ${next ? `<p class="muted world-next">${L(`Next arrival at level ${next[0]}: ${next[2].toLowerCase()}.`, `레벨 ${next[0]}에 새로 생겨요: ${next[3]}`)}</p>` : ''}
-    <details><summary>${L('How you earn XP', 'XP 얻는 방법')}</summary>${row('Workouts', '운동', 'workout')}${row('Weekly challenges', '주간 도전', 'challenge')}${row('2 L water days', '물 2L 달성일', 'water')}${row('10,000-step days', '1만 보 달성일', 'steps')}${row('Goal steps', '목표 단계', 'step')}${row('Sunday checks', '일요일 점검', 'check')}${w.c.med ? row('Medication days', '약 기록 완료일', 'med') : ''}${row('Check-ins', '체크인', 'checkin')}${row('Days with food logged', '음식 기록한 날', 'food')}${row('To-dos, up to 10 a day', '할 일 (하루 10개까지)', 'todo')}</details></section>`;
+    <details><summary>${L('How you earn XP', 'XP 얻는 방법')}</summary>${row('Workouts', '운동', 'workout')}${row('Weekly challenges', '주간 도전', 'challenge')}${row('2 L water days', '물 2L 달성일', 'water')}${row('10,000-step days', '1만 보 달성일', 'steps')}${row('Goal steps', '목표 단계', 'step')}${row('Sunday checks', '일요일 점검', 'check')}${w.c.med ? row('Medication days', '약 기록 완료일', 'med') : ''}${w.c.money ? row('Money checks', '돈 점검', 'money') : ''}${row('Check-ins', '체크인', 'checkin')}${row('Days with food logged', '음식 기록한 날', 'food')}${row('To-dos, up to 10 a day', '할 일 (하루 10개까지)', 'todo')}</details></section>`;
 }
 function challengeCard() {
   const w = worldState(), days = 7 - (today0().getDay() + 6) % 7;
@@ -2361,6 +2378,7 @@ function renderEat() {
 
 function renderProgress() {
   if (progView === 'goals') return renderGoals();
+  if (progView === 'money') return renderMoney();
   const days = progRange;
   const ws = weightSeries(days); const last = ws.avg7.length ? ws.avg7[ws.avg7.length - 1].w : 0;
   const rate = weeklyRate(), onTarget = rate >= 0.15 && rate <= 0.6;
@@ -2855,7 +2873,7 @@ const aimName = a => hiddenAim(a) ? L('Private goal', '비공개 목표') : L(a.
 const stepName = s => L(s.t, s.ko || s.t);
 const isMoney = a => /^\$/.test(a.unit || '');
 const unitText = a => isMoney(a) ? a.unit.slice(1).trim() : a.unit || '';
-const fmtN = (a, v) => v == null ? '–' : (isMoney(a) ? '$' : '') + (Math.abs(v) >= 1000 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString();
+const fmtN = (a, v) => v == null ? '–' : isMoney(a) && hideAmt ? '$•••' : (isMoney(a) ? '$' : '') + (Math.abs(v) >= 1000 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString();
 const thisMon = () => iso(mondayOf(today0()));
 const readNum = s => { const m = /^(-?\d*\.?\d+)([km]?)$/i.exec(String(s).replace(/[$,\s]/g, '')); return m ? Number(m[1]) * ({ k: 1e3, m: 1e6 }[m[2].toLowerCase()] || 1) : null; };
 const aimSteps = () => Store.s.aims.flatMap(a => a.kind === 'steps' ? a.steps.filter(s => s.d) : []); // finished steps, archived goals included
@@ -2919,7 +2937,7 @@ function stepActs(a) {
 function aimCard(a) {
   const id = esc(a.id), hid = hiddenAim(a);
   return `<section class="card aim" aria-label="${esc(aimName(a))}"><div class="spread" style="align-items:flex-start"><button class="aim-t" data-act="aim-open" data-id="${id}">${areaTag(a)}<b>${hid ? AI.lock : ''}${esc(aimName(a))}</b></button><button class="ibtn on" data-act="aim-focus" data-id="${id}" aria-label="${L('Take out of focus', '집중 목표에서 빼기')}">${AI.star}</button></div>
-    ${hid ? `<p class="aim-s">${L('Tap to show it.', '눌러서 보기.')}</p>` : aimProgress(a) + (a.kind === 'steps' ? stepActs(a) : `<div class="spread"><p class="aim-s">${aimFigures(a)} ${paceText(a)}</p>${a.auto ? '' : isMoney(a) || a.now == null && a.kind === 'number' ? `<button class="btn btn-sm btn-ghost" style="flex:none" data-act="aim-open" data-id="${id}">${L('Update', '업데이트')}</button>` : `<button class="btn btn-sm btn-ghost" style="flex:none" data-act="aim-plus" data-id="${id}" data-d="1">${L('Add 1', '1 추가')}</button>`}</div>`)}</section>`;
+    ${hid ? `<p class="aim-s">${L('Tap to show it.', '눌러서 보기.')}</p>` : aimProgress(a) + (a.kind === 'steps' ? stepActs(a) : `<div class="spread"><p class="aim-s">${aimFigures(a)} ${paceText(a)}</p>${a.auto || followsMoney(a) ? '' : isMoney(a) || a.now == null && a.kind === 'number' ? `<button class="btn btn-sm btn-ghost" style="flex:none" data-act="aim-open" data-id="${id}">${L('Update', '업데이트')}</button>` : `<button class="btn btn-sm btn-ghost" style="flex:none" data-act="aim-plus" data-id="${id}" data-d="1">${L('Add 1', '1 추가')}</button>`}</div>`)}</section>`;
 }
 const AI = {
   star: '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg>',
@@ -2927,14 +2945,14 @@ const AI = {
 };
 /* the Sunday check belongs to the week that's ending; on Monday you can still do last week's */
 const checkWeek = () => iso(mondayOf(addDays(today0(), -1)));
-const asked = () => focusAims().filter(a => !a.auto && !(a.kind === 'habit' && today0().getDay() === 1)); // on Monday a habit already counts the new week
+const asked = () => focusAims().filter(a => !a.auto && !followsMoney(a) && !(a.kind === 'habit' && today0().getDay() === 1)); // on Monday a habit already counts the new week
 function checkCard() {
   const wk = checkWeek(), c = Store.s.checks.find(x => x.id === wk), day = today0().getDay(), due = !c && (day === 0 || day === 1), names = asked().map(aimName);
   return `<section class="card" aria-label="${L('Sunday check', '일요일 점검')}"><div class="card-h" style="margin-bottom:6px"><h2>${L('Sunday check', '일요일 점검')}</h2><span class="muted" style="font-size:13px">${c ? L('Done, +20 XP', '완료, +20 XP') : L('About a minute', '1분이면 돼요')}</span></div>
     <p class="aim-s">${c ? L('Saved for this week. Your coach uses it in the Sunday review.', '이번 주 점검을 저장했어요. 코치가 일요일 리뷰에 반영해요.') : names.length ? L(`Asks only about: ${names.map(esc).join('; ')}.`, `이것만 물어봐요: ${names.map(esc).join('; ')}.`) : L('Asks about your energy and what got in the way.', '에너지와 방해된 것만 물어봐요.')}</p>
     <div class="acts"><button class="btn btn-sm ${due ? 'btn-primary' : 'btn-ghost'}" data-act="gc-open">${c ? L('Change answers', '답 수정') : L('Start', '시작')}</button></div></section>`;
 }
-const viewSeg = () => `<div class="seg view-seg" role="group" aria-label="${L('Show', '보기')}">${[['goals', L('Goals', '목표')], ['health', L('Health', '건강')]].map(([v, t]) => `<button aria-pressed="${progView === v}" data-act="prog-view" data-v="${v}">${t}</button>`).join('')}</div>`;
+const viewSeg = () => `<div class="seg view-seg" role="group" aria-label="${L('Show', '보기')}">${[['goals', L('Goals', '목표')], ['health', L('Health', '건강')], ['money', L('Money', '돈')]].map(([v, t]) => `<button aria-pressed="${progView === v}" data-act="prog-view" data-v="${v}">${t}</button>`).join('')}</div>`;
 function renderGoals() {
   const f = focusAims(), rest = aims().filter(a => !a.focus), done = Store.s.aims.filter(a => a.st === 'done'), arch = Store.s.aims.filter(a => a.st === 'archived'), c = climbNow(), left = CLIMB - c.at;
   const row = a => `<div class="aim-row"><button data-act="aim-open" data-id="${esc(a.id)}">${hiddenAim(a) ? AI.lock : ''}${esc(aimName(a))}</button><button class="ibtn" data-act="aim-focus" data-id="${esc(a.id)}" aria-label="${esc(L(`Focus on ${aimName(a)}`, `${aimName(a)}에 집중하기`))}">${AI.star}</button></div>`;
@@ -2955,7 +2973,7 @@ function openAim(id) {
   openSheet(`${sheetHead(listName(areaOf(a.area)), esc(aimName(a)))}<div data-aim="${i}" style="--c:${colorOf(areaOf(a.area))}">
     ${a.why ? `<p class="muted" style="margin:-6px 0 14px; font-size:14px">${esc(a.why)}</p>` : ''}${aimProgress(a)}
     ${a.kind === 'steps' ? `<div style="margin-bottom:8px">${a.steps.map(s => `<div class="td ${s.d ? 'ok' : ''}"><button class="ck" data-act="aim-step" data-id="${i}" data-s="${esc(s.id)}" aria-pressed="${!!s.d}" aria-label="${esc(stepName(s))}"><span>${I.check}</span></button><span class="tt">${esc(stepName(s))}</span></div>`).join('')}</div>${a.by ? `<p class="aim-s">${paceText(a)}</p>` : ''}${act && a.steps.some(s => !s.d) ? `<button class="btn btn-ghost btn-block" data-act="aim-todo" data-id="${i}">${Store.s.todos.some(t => t.st === 'open' && t.id === stepTodoId(a, a.steps.find(s => !s.d))) ? L('Open the next step in Plan', '할 일에서 다음 단계 보기') : L('Add the next step to to-dos', '다음 단계를 할 일에 추가')}</button>` : ''}`
-    : a.kind === 'number' ? `<p class="aim-s">${aimFigures(a)} ${paceText(a)}</p>${act ? `<form id="an-form" novalidate style="margin-top:14px"><label class="lab" for="an-v">${L('Where are you now?', '지금은 얼마인가요?')}</label><div class="qa" style="margin-top:8px"><input id="an-v" class="input num" inputmode="decimal" autocomplete="off" placeholder="${a.now == null ? L('A number, like 45k', '숫자, 예: 45k') : fmtN(a, a.now)}"><button class="btn btn-primary" aria-label="${L('Save', '저장')}">${I.check}</button></div></form>` : ''}`
+    : a.kind === 'number' ? `<p class="aim-s">${aimFigures(a)} ${paceText(a)}</p>${followsMoney(a) ? `<p class="aim-s">${L('Follows the accounts you picked in Money.', '돈 화면에서 고른 계좌를 따라가요.')}</p>` : act ? `<form id="an-form" novalidate style="margin-top:14px"><label class="lab" for="an-v">${L('Where are you now?', '지금은 얼마인가요?')}</label><div class="qa" style="margin-top:8px"><input id="an-v" class="input num" inputmode="decimal" autocomplete="off" placeholder="${a.now == null ? L('A number, like 45k', '숫자, 예: 45k') : fmtN(a, a.now)}"><button class="btn btn-primary" aria-label="${L('Save', '저장')}">${I.check}</button></div></form>` : ''}`
     : `<p class="aim-s">${aimFigures(a)}</p>${act && !a.auto ? `<div class="stepper" style="margin-top:14px"><button data-act="aim-plus" data-id="${i}" data-d="-1" aria-label="-1">${I.minus}</button><b class="num" style="text-align:center; font:300 24px var(--display)">${weekCount(a)}</b><button data-act="aim-plus" data-id="${i}" data-d="1" aria-label="+1">${I.plus}</button></div>` : ''}`}
     ${a.kind !== 'steps' && !a.auto && vals.length > 2 ? `<div style="margin-top:14px">${spark(vals)}</div>` : ''}
     <div class="row" style="gap:10px; margin-top:18px; flex-wrap:wrap">${act ? `<button class="btn btn-ghost" style="flex:1" data-act="aim-focus" data-id="${i}">${a.focus ? L('Take out of focus', '집중 목표에서 빼기') : L('Focus on this', '집중 목표로')}</button>` : `<button class="btn btn-primary" style="flex:1" data-act="aim-st" data-id="${i}" data-v="active">${L('Bring back', '되돌리기')}</button>`}<button class="btn btn-ghost" style="flex:1" data-act="aim-edit" data-id="${i}">${L('Edit', '수정')}</button></div>
@@ -3062,6 +3080,204 @@ const saveArea = r => { const a = Store.s.areas, i = a.findIndex(x => x.id === r
 document.addEventListener('submit', e => {
   const f = { 'ae-form': saveAimEd, 'gc-form': saveCheck, 'an-form': () => { const v = readNum($('#an-v').value); if (v == null) return toast(L('Use a number, like 45000 or 45k', '숫자로 적어 주세요. 예: 45k'), true); Aim.number(aimById(aimOpen), v); reAim(); toast(L('Saved', '저장됨')); } }[e.target.id];
   if (f) { e.preventDefault(); f(); }
+});
+
+/* ---------- money ----------
+   A plain record of what the user typed in: no bank or broker connection, no advice, nothing here can move money.
+   The Sheet looks prices up; a price typed by hand wins. A cash holding is worth its amount. */
+const MONEY_C = '#C07A08', MK = [['us', 'US stocks', '미국 주식'], ['intl', 'International', '해외 주식'], ['bond', 'Bonds', '채권'], ['cash', 'Cash', '현금'], ['crypto', 'Crypto', '암호화폐'], ['other', 'Other', '기타']];
+const AK = [['cash', 'Cash', '현금'], ['invest', 'Investments', '투자'], ['card', 'Credit card', '신용카드']];
+const MK_GUESS = { us: 'VTI VOO SPY IVV QQQ SCHB SCHX ITOT VUG VTV FXAIX FSKAX FZROX FNILX VTSAX VFIAX SWPPX SWTSX', intl: 'VXUS VEA VWO IXUS IEFA IEMG FZILX FTIHX FSPSX VTIAX SWISX', bond: 'BND AGG BNDX SGOV BIL TLT IEF FXNAX VBTLX SCHZ', crypto: 'ETH SOL DOGE' };
+const MMF = 'SPAXX FDRXX FZFXX SPRXX FDLXX VMFXX SWVXX'.split(' '); // money market funds hold $1 a share and have no price to look up
+let hideAmt = false, acOpen = '', ac = null, he = null, mgSel = '';
+try { hideAmt = localStorage.getItem('ilsang.hide') === '1'; } catch (e) {}
+const EYE = on => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>${on ? '' : '<path d="M4 4l16 16"/>'}</svg>`;
+const CHEV = '<svg class="mo-ch" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+const usd = n => hideAmt ? '$•••' : (Math.round(n) < 0 ? '−' : '') + '$' + Math.abs(Math.round(n)).toLocaleString('en-US');
+const price2 = n => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: n < 1 ? 4 : 2 });
+const cents = n => Math.round(n * 100) / 100;
+const hPrice = h => h.kind === 'cash' ? 1 : h.typed != null ? h.typed : h.live;
+const hVal = h => hPrice(h) == null ? 0 : h.sh * hPrice(h);
+const holdsOf = (id, s = Store.s) => s.holds.filter(h => h.acct === id);
+const acctVal = (a, s = Store.s) => a.kind === 'invest' ? sum(holdsOf(a.id, s).map(hVal)) : a.kind === 'card' ? -a.bal : a.bal;
+const acctById = id => Store.s.accts.find(a => a.id === id);
+const noPrice = (s = Store.s) => s.holds.filter(h => hPrice(h) == null);
+const mkName = k => { const m = MK.find(x => x[0] === k) || MK[5]; return L(m[1], m[2]); };
+function moneyNow() {
+  const of = k => sum(Store.s.accts.filter(a => a.kind === k).map(a => acctVal(a))), cash = of('cash'), inv = of('invest'), owed = -of('card');
+  return { cash, inv, owed, total: cash + inv - owed };
+}
+/* what's owned by type, cards left out */
+function moneyMix() {
+  const m = {}; MK.forEach(k => m[k[0]] = 0);
+  Store.s.accts.forEach(a => { if (a.kind === 'cash') m.cash += a.bal; if (a.kind === 'invest') holdsOf(a.id).forEach(h => m[m[h.kind] == null ? 'other' : h.kind] += hVal(h)); });
+  const all = sum(Object.values(m)), t = Store.s.money.targets;
+  return MK.map(([k]) => ({ k, pct: all ? Math.round(m[k] / all * 100) : 0, goal: t[k] || 0 })).filter(x => x.pct || x.goal);
+}
+/* a money goal follows the accounts picked for it, unless one of them is waiting for a price */
+const linkedIds = (id, s = Store.s) => ((s.money.goals || {})[id] || []).filter(x => s.accts.some(a => a.id === x));
+const followsMoney = a => a.kind === 'number' && isMoney(a) && linkedIds(a.id).length > 0;
+function linkAims(s = Store.s) {
+  s.aims.forEach(a => {
+    if (a.st !== 'active' || a.kind !== 'number' || !isMoney(a)) return;
+    const ids = linkedIds(a.id, s); if (!ids.length || noPrice(s).some(h => ids.includes(h.acct))) return;
+    a.now = cents(sum(ids.map(id => acctVal(s.accts.find(x => x.id === id), s))));
+  });
+}
+const moneyWeek = d => Store.s.mchecks.find(c => c.id === iso(mondayOf(d)));
+const Money = {
+  put(k, x) { const l = Store.s[k], i = l.findIndex(y => y.id === x.id); if (i >= 0) l[i] = x; else l.push(x); linkAims(); Store.save(); },
+  acct(a) { this.put('accts', a); remote('saveAccount', a); },
+  hold(h) { this.put('holds', h); remote('saveHolding', h); if (hPrice(h) == null) this.look(); },
+  dropHold(id) { Store.s.holds = Store.s.holds.filter(h => h.id !== id); linkAims(); Store.save(); remote('removeHolding', id); },
+  dropAcct(id) { holdsOf(id).forEach(h => this.dropHold(h.id)); Store.s.accts = Store.s.accts.filter(a => a.id !== id); linkAims(); Store.save(); remote('removeAccount', id); },
+  prefs(m) { Store.s.money = m; linkAims(); Store.save(); remote('setMoney', m); },
+  /* a new holding's price comes from the Sheet a few seconds after it's saved */
+  look() { if (LIVE) [4000, 12000].forEach(ms => setTimeout(() => { if (noPrice().length) { wantRefresh = Math.max(wantRefresh, 1); settle(); } }, ms)); },
+};
+const priceAtText = () => { const p = Store.s.priceAt || ''; if (!p) return ''; const d = p.slice(0, 10), t = fmtTime(p.slice(11, 16)); return d === iso(today0()) ? t : mdate(fromIso(d)); };
+function holdRow(h) {
+  const p = hPrice(h), cash = h.kind === 'cash', g = h.cost != null && p != null && !cash ? h.sh * (p - h.cost) : null;
+  return `<button class="mo-r mo-in" data-act="mo-hold" data-id="${esc(h.id)}"><span>${esc(h.t || L('Cash', '현금'))}<small>${cash ? mkName('cash') : esc(h.name) || mkName(h.kind)}</small>${cash || hideAmt || p == null ? '' : `<small class="num">${L(`${h.sh.toLocaleString('en-US', { maximumFractionDigits: 6 })} at ${price2(p)}`, `${h.sh.toLocaleString('en-US', { maximumFractionDigits: 6 })}주 · ${price2(p)}`)}${h.typed != null ? L(', typed in', ', 직접 입력') : ''}</small>`}</span><span class="num">${p == null ? `<span class="muted">${L('No price yet', '가격 없음')}</span>` : usd(hVal(h))}${g == null || hideAmt ? '' : `<small>${g < 0 ? L(`down ${usd(-g)}`, `${usd(-g)} 손실`) : L(`up ${usd(g)}`, `${usd(g)} 이익`)}</small>`}</span></button>`;
+}
+function acctRow(a) {
+  const inv = a.kind === 'invest', open = inv && acOpen === a.id, l = holdsOf(a.id);
+  return `<button class="mo-r" data-act="${inv ? 'mo-open' : 'mo-acct'}" data-id="${esc(a.id)}" ${inv ? `aria-expanded="${open}"` : ''}><span>${esc(a.name)}<small>${inv ? L(`${l.length} ${l.length === 1 ? 'holding' : 'holdings'}`, `보유 ${l.length}개`) : a.at ? L(`Updated ${mdate(fromIso(a.at))}`, `${mdate(fromIso(a.at))} 업데이트`) : ''}</small></span><span class="num">${usd(acctVal(a))}${inv ? CHEV : ''}</span></button>`
+    + (open ? l.map(holdRow).join('') + `<div class="mo-in"></div><div class="acts"><button class="btn btn-sm btn-ghost" data-act="mo-hnew" data-id="${esc(a.id)}">${L('Add a holding', '보유 종목 추가')}</button><button class="btn btn-sm btn-line" data-act="mo-acct" data-id="${esc(a.id)}">${L('Edit account', '계좌 수정')}</button></div>` : '');
+}
+function moneyCheckCard() {
+  const c = moneyWeek(today0()), due = !c && today0().getDay() === 1;
+  return `<section class="card" aria-label="${L('Money check', '돈 점검')}"><div class="card-h" style="margin-bottom:6px"><h2>${L('Monday money check', '월요일 돈 점검')}</h2><span class="muted" style="font-size:13px">${c ? L('Done, +20 XP', '완료, +20 XP') : L('About a minute', '1분이면 돼요')}</span></div>
+    <p class="aim-s">${c ? L('Balances are in for this week.', '이번 주 잔액을 입력했어요.') : L('Update your cash and card balances once a week.', '일주일에 한 번 현금과 카드 잔액을 업데이트해요.')}</p>
+    <div class="acts"><button class="btn btn-sm ${due ? 'btn-primary' : 'btn-ghost'}" data-act="mc-open">${c ? L('Change balances', '잔액 수정') : L('Start', '시작')}</button></div></section>`;
+}
+function moneyGoalsCard() {
+  const l = aims().filter(a => a.kind === 'number' && isMoney(a)); if (!l.length) return '';
+  return `<section class="card" aria-label="${L('Money goals', '돈 목표')}"><div class="card-h" style="margin-bottom:4px"><h2>${L('Money goals', '돈 목표')}</h2></div>${l.map(a => {
+    const ids = linkedIds(a.id), i = esc(a.id), hid = hiddenAim(a);
+    return `<div style="border-top:1px solid var(--line); padding:8px 0 14px"><button class="aim-t" style="width:100%; align-content:center" data-act="aim-open" data-id="${i}"><b style="font-size:15px">${hid ? AI.lock : ''}${esc(aimName(a))}</b></button>${hid ? '' : `<div class="bar" style="margin:4px 0 10px"><i data-w="${aimFrac(a) * 100}" style="background:${colorOf(areaOf(a.area))}"></i></div><p class="aim-s">${aimFigures(a)}</p><p class="aim-s">${ids.length ? L('Follows: ', '연결된 계좌: ') + ids.map(x => esc(acctById(x).name)).join(', ') : L('Not following an account yet.', '아직 연결된 계좌가 없어요.')}</p><div class="acts"><button class="btn btn-sm btn-ghost" data-act="mg-open" data-id="${i}">${ids.length ? L('Change accounts', '계좌 변경') : L('Choose accounts', '계좌 선택')}</button></div>`}</div>`; }).join('')}</section>`;
+}
+function renderMoney() {
+  const top = head(L('Your money', '나의 돈'), L('Progress', '기록')) + viewSeg(), A = Store.s.accts;
+  if (!A.length) return top + `<section class="card rise"><div class="h3">${L('Start with your accounts', '계좌부터 추가하세요')}</div><p class="muted" style="margin:0 0 16px; font-size:14px; line-height:1.5">${L('Add cash, investments and cards by name. Ilsang never connects to your bank or broker, so leave out account numbers.', '현금, 투자, 카드를 이름으로 추가하세요. 일상은 은행이나 증권사에 연결하지 않으니 계좌번호는 넣지 마세요.')}</p><button class="btn btn-primary btn-block" data-act="mo-anew">${L('Add an account', '계좌 추가')}</button></section><div class="stack" style="margin-top:14px">${moneyGoalsCard()}</div>`;
+  const m = moneyNow(), miss = noPrice(), mix = moneyMix(), set = MK.some(k => Store.s.money.targets[k[0]]), hist = Store.s.mchecks.map(c => c.total), at = priceAtText(), order = { cash: 0, invest: 1, card: 2 }, news = Store.s.mnews.slice(0, 3);
+  return top + `<div class="grid today-grid"><div class="stack">
+    <section class="card rise" aria-label="${L('Total', '합계')}"><div class="spread"><div class="eyebrow">${L('Everything, minus cards', '전체, 카드 제외')}</div><button class="ibtn" data-act="mo-eye" aria-pressed="${hideAmt}" aria-label="${L('Hide amounts', '금액 숨기기')}">${EYE(!hideAmt)}</button></div>
+      <div class="spread" style="align-items:flex-end"><div class="mo-t num">${usd(m.total)}</div>${hist.length > 2 && !hideAmt ? spark(hist.slice(-26)) : ''}</div>
+      <p class="aim-s">${L(`Cash ${usd(m.cash)}, invested ${usd(m.inv)}, cards ${usd(m.owed)}.`, `현금 ${usd(m.cash)}, 투자 ${usd(m.inv)}, 카드 ${usd(m.owed)}.`)}${Store.s.holds.length && at ? L(` Prices checked ${at}; they can lag the market.`, ` 가격 확인 ${at}, 시장보다 늦을 수 있어요.`) : ''}</p>
+      ${miss.length ? `<p class="aim-s" style="color:var(--bad); margin-top:6px">${L(`Left out until there's a price: ${miss.map(h => esc(h.t)).join(', ')}. Tap it below to type one.`, `가격이 없어 합계에서 뺐어요: ${miss.map(h => esc(h.t)).join(', ')}. 아래에서 눌러 직접 입력할 수 있어요.`)}</p>` : ''}</section>
+    ${moneyCheckCard()}
+    <section class="card" aria-label="${L('Accounts', '계좌')}"><div class="card-h" style="margin-bottom:4px"><h2>${L('Accounts', '계좌')}</h2><button class="link" style="min-height:44px" data-act="mo-anew">${L('Add', '추가')}</button></div>${[...A].sort((a, b) => order[a.kind] - order[b.kind] || a.order - b.order).map(acctRow).join('')}</section></div>
+    <div class="stack">${mix.length ? `<section class="card" aria-label="${L('Your mix', '자산 비율')}"><div class="card-h" style="margin-bottom:4px"><h2>${L('Your mix', '자산 비율')}</h2><button class="link" style="min-height:44px" data-act="mt-open">${set ? L('Edit targets', '목표 수정') : L('Set targets', '목표 설정')}</button></div>
+      <p class="aim-s">${set ? L('The line marks the target you set. Cards are left out.', '선은 직접 정한 목표예요. 카드는 빼고 계산해요.') : L('What you own, by type. Cards are left out.', '종류별 보유 비율이에요. 카드는 빼고 계산해요.')}</p>
+      ${mix.map(x => `<div style="margin-top:14px"><div class="spread" style="font-size:14px"><span>${mkName(x.k)}</span><span class="muted num">${x.pct}%${set ? L(`, target ${x.goal}%`, `, 목표 ${x.goal}%`) : ''}</span></div><div class="mo-m"><div class="bar"><i data-w="${x.pct}" style="background:${MONEY_C}"></i></div>${set ? `<b style="left:${x.goal}%"></b>` : ''}</div></div>`).join('')}</section>` : ''}
+    ${moneyGoalsCard()}
+    ${news.length ? `<section class="card" aria-label="${L('What you own, in the news', '보유 종목 뉴스')}"><div class="card-h" style="margin-bottom:0"><h2>${L('What you own, in the news', '보유 종목 뉴스')}</h2></div>${news.map(n => `<a class="mo-n" href="${esc(n.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(L(n.h, n.hKo || n.h))}</b><span>${esc(L(n.w, n.wKo || n.w))}</span><span>${esc([n.t, n.src, mdate(fromIso(n.date))].filter(Boolean).join(' · '))}</span></a>`).join('')}</section>` : ''}</div></div>`;
+}
+
+/* money sheets */
+const moErr = m => { $('#mo-err').textContent = m; };
+const moFoot = '<p id="mo-err" role="alert" style="margin:0 0 8px; min-height:18px; font-size:13px; color:var(--bad)"></p>';
+const moIn = (id, t, v, x = '') => `<label class="field"><span class="lab">${t}</span><input id="${id}" class="input" value="${esc(v ?? '')}" autocomplete="off" ${x}></label>`;
+const moChips = (act, l, cur) => `<div class="wrap8">${l.map(([v, en, ko]) => `<button type="button" class="lc" data-act="${act}" data-v="${v}" aria-pressed="${cur === v}">${L(en, ko)}</button>`).join('')}</div>`;
+const readAmt = s => { const v = readNum(s); return v == null || v < 0 || v > 1e12 ? null : v; };
+const NUM_HINT = () => L('Use a number, like 2400 or 2.4k.', '숫자로 적어 주세요. 예: 2400 또는 2.4k.');
+function openAcct() {
+  const e = ac, has = !e.isNew && holdsOf(e.id).length;
+  openSheet(`${sheetHead(L('Money', '돈'), e.isNew ? L('Add an account', '계좌 추가') : L('Edit account', '계좌 수정'))}<form id="ac-form" novalidate>
+    ${moIn('ac-n', L('Name', '이름'), e.name, `maxlength="60" placeholder="${L('Checking, Roth IRA', '입출금 통장, Roth IRA')}"`)}<p class="muted" style="font-size:12px; margin:-10px 0 18px">${L('A name is enough. Leave out account numbers.', '이름이면 충분해요. 계좌번호는 넣지 마세요.')}</p>
+    ${has ? '' : `<div class="field"><span class="lab">${L('Type', '종류')}</span>${moChips('ac-kind', AK, e.kind)}</div>`}
+    ${e.kind === 'invest' ? `<p class="muted" style="font-size:13px; margin:0 0 8px">${L('Its value comes from the holdings you add next.', '다음에 추가하는 보유 종목으로 금액을 계산해요.')}</p>` : moIn('ac-b', e.kind === 'card' ? L('What you owe now', '지금 갚을 금액') : L('Balance now', '지금 잔액'), e.bal, 'inputmode="decimal"')}
+    ${moFoot}<button class="btn btn-primary btn-block">${L('Save', '저장')}</button>${e.isNew ? '' : `<button type="button" class="btn btn-line btn-block" style="margin-top:10px; color:var(--bad)" data-act="ac-del">${L('Delete account', '계좌 삭제')}</button>`}</form>`);
+}
+function acSync() { if (!ac) return; if ($('#ac-n')) ac.name = $('#ac-n').value; if ($('#ac-b')) ac.bal = $('#ac-b').value; }
+function saveAcct() {
+  if (!ac) return; acSync(); const e = ac, name = e.name.trim().replace(/\s+/g, ' '); if (!name) return moErr(L('Give it a name.', '이름을 입력하세요.'));
+  if (/\d{6,}/.test(name.replace(/[\s-]/g, ''))) return moErr(L('That looks like an account number. Use a name instead.', '계좌번호처럼 보여요. 이름으로 적어 주세요.'));
+  const bal = e.kind === 'invest' ? 0 : readAmt(e.bal); if (bal == null) return moErr(NUM_HINT());
+  Money.acct({ id: e.id, name, kind: e.kind, bal, at: iso(today0()), order: e.order }); ac = null;
+  if (e.kind === 'invest') { acOpen = e.id; if (e.isNew) { render(); return editHold(null, e.id); } }
+  closeSheet(); render(); toast(L('Saved', '저장됨'));
+}
+function editHold(h, acct) {
+  he = h ? { ...h, was: h, picked: true } : { isNew: true, id: newId(), acct, t: '', kind: 'us', sh: '', cost: null, typed: null, live: null, name: '', order: Math.max(0, ...Store.s.holds.map(x => x.order)) + 1 };
+  openHold(); if (!h) setTimeout(() => { const i = $('#he-t'); if (i) i.focus(); }, 60);
+}
+function openHold() {
+  const e = he, a = acctById(e.acct), cash = e.kind === 'cash';
+  openSheet(`${sheetHead(esc(a ? a.name : ''), e.isNew ? L('Add a holding', '보유 종목 추가') : L('Edit holding', '보유 종목 수정'))}<form id="he-form" novalidate>
+    ${cash ? '' : moIn('he-t', L('Ticker', '종목 코드'), e.t, 'maxlength="20" autocapitalize="characters" spellcheck="false" placeholder="VTI"')}
+    <div class="field"><span class="lab">${L('Type', '종류')}</span>${moChips('he-kind', MK, e.kind)}</div>
+    ${cash ? moIn('he-s', L('Amount', '금액'), e.sh, 'inputmode="decimal"') : `<div class="times">${moIn('he-s', L('Shares', '주식 수'), e.sh, 'inputmode="decimal"')}${moIn('he-c', L('Paid per share', '주당 매입가'), e.cost, `inputmode="decimal" placeholder="${L('Optional', '선택')}"`)}</div>
+    ${moIn('he-p', L('Price today, only if none is found', '현재 가격 (찾지 못할 때만)'), e.typed, `inputmode="decimal" placeholder="${e.live != null ? L(`Found: ${price2(e.live)}`, `찾은 가격: ${price2(e.live)}`) : L('Leave empty to look it up', '비워 두면 자동으로 찾아요')}"`)}`}
+    ${moFoot}<button class="btn btn-primary btn-block">${L('Save', '저장')}</button>${e.isNew ? `<button type="button" class="btn btn-ghost btn-block" style="margin-top:10px" data-act="he-more">${L('Save and add another', '저장하고 하나 더')}</button>` : `<button type="button" class="btn btn-line btn-block" style="margin-top:10px; color:var(--bad)" data-act="he-del">${L('Remove holding', '보유 종목 삭제')}</button>`}</form>`);
+}
+function heSync() { if (!he) return; const v = (id, k) => { const x = $('#' + id); if (x) he[k] = x.value; }; v('he-t', 't'); v('he-s', 'sh'); v('he-c', 'cost'); v('he-p', 'typed'); }
+function saveHold(more) {
+  if (!he) return; heSync(); const e = he, w = e.was, t = String(e.t || '').toUpperCase().replace(/[^A-Z0-9.:-]/g, ''), opt = s => String(s ?? '').trim() === '' ? null : readAmt(s) ?? NaN;
+  let kind = e.kind, cost = opt(e.cost), typed = opt(e.typed); const sh = readAmt(e.sh);
+  if (kind !== 'cash' && !t) return moErr(L('Type its ticker, like VTI.', '종목 코드를 입력하세요. 예: VTI.'));
+  if (!sh) return moErr(kind === 'cash' ? NUM_HINT() : L('Type how many shares you have.', '보유한 주식 수를 입력하세요.'));
+  if (Number.isNaN(cost) || Number.isNaN(typed)) return moErr(NUM_HINT());
+  if (MMF.includes(t)) kind = 'cash'; if (kind === 'cash') cost = typed = null;
+  const same = w && w.t === t && (w.kind === 'crypto') === (kind === 'crypto');
+  Money.hold({ id: e.id, acct: e.acct, t, kind, sh, cost, typed, order: e.order, live: same ? w.live : null, name: same ? w.name : '' });
+  acOpen = e.acct; he = null; render(); if (more) editHold(null, e.acct); else closeSheet(); toast(L('Saved', '저장됨'));
+}
+function openMoneyCheck() {
+  const l = Store.s.accts.filter(a => a.kind !== 'invest');
+  openSheet(`${sheetHead(L('Money check', '돈 점검'), L('What do they say today?', '오늘 잔액은 얼마인가요?'))}<form id="mc-form" novalidate>
+    <p class="muted" style="margin:-6px 0 16px; font-size:14px">${l.length ? L('Change what moved, then save.', '바뀐 것만 고치고 저장하세요.') : L('No cash or cards to update. Saving keeps this week\'s total.', '업데이트할 현금이나 카드가 없어요. 저장하면 이번 주 합계를 남겨요.')}</p>
+    ${l.map(a => `<label class="field"><span class="lab">${esc(a.name)}${a.kind === 'card' ? L(', owed', ', 갚을 금액') : ''}</span><input class="input num" data-mc="${esc(a.id)}" inputmode="decimal" autocomplete="off" value="${a.bal}"></label>`).join('')}
+    ${moFoot}<button class="btn btn-primary btn-block">${L('Save balances', '잔액 저장')}</button></form>`);
+}
+function saveMoneyCheck() {
+  const ti = iso(today0()), was = moneyWeek(today0()), l = [...document.querySelectorAll('[data-mc]')].map(x => [acctById(x.dataset.mc), readAmt(x.value)]);
+  if (l.some(x => x[1] == null)) return moErr(NUM_HINT());
+  l.forEach(([a, bal]) => Money.acct({ ...a, bal, at: ti }));
+  const m = moneyNow(), c = { id: iso(mondayOf(today0())), date: ti, total: cents(m.total), cash: cents(m.cash), inv: cents(m.inv), owed: cents(m.owed) };
+  Store.s.mchecks = Store.s.mchecks.filter(x => x.id !== c.id).concat(c); Store.save(); remote('saveMoneyCheck', c);
+  aims().filter(followsMoney).forEach(a => Aim.number(a, a.now)); // the goal's own history gets a point each week
+  closeSheet(); render(); toast(was ? L('Saved', '저장됨') : L('Money check done, +20 XP', '돈 점검 완료, +20 XP'));
+}
+function openTargets() {
+  const t = Store.s.money.targets;
+  openSheet(`${sheetHead(L('Your mix', '자산 비율'), L('Your targets', '나의 목표'))}<form id="mt-targets" novalidate><p class="muted" style="margin:-6px 0 16px; font-size:14px">${L('Percent of what you own. They should add up to 100.', '전체 자산 중 비율(%)이에요. 합계가 100이 되게 해 주세요.')}</p>
+    <div class="times">${MK.map(([k, en, ko]) => moIn('mt-' + k, L(en, ko), t[k] || '', 'inputmode="decimal" placeholder="0"')).join('')}</div>${moFoot}<button class="btn btn-primary btn-block">${L('Save', '저장')}</button></form>`);
+}
+function saveTargets() {
+  const t = {}; for (const [k] of MK) { const raw = $('#mt-' + k).value.trim(), v = raw === '' ? 0 : readAmt(raw.replace('%', '')); if (v == null || v > 100) return moErr(L('Use percents from 0 to 100.', '0에서 100 사이의 비율로 적어 주세요.')); if (v) t[k] = v; }
+  const s = Math.round(sum(Object.values(t)) * 10) / 10; if (s && s !== 100) return moErr(L(`These add up to ${s}%. Make it 100%.`, `합계가 ${s}%예요. 100%로 맞춰 주세요.`));
+  Money.prefs({ ...Store.s.money, targets: t }); closeSheet(); render(); toast(L('Saved', '저장됨'));
+}
+function openGoalAccts(id) {
+  const a = aimById(id), ids = linkedIds(id); if (!a) return; mgSel = id;
+  openSheet(`${sheetHead(L('Money goal', '돈 목표'), esc(aimName(a)))}<p class="muted" style="margin:-6px 0 16px; font-size:14px">${L('Pick the accounts that count. The goal then updates itself.', '포함할 계좌를 고르면 목표가 자동으로 업데이트돼요.')}</p>
+    ${Store.s.accts.length ? `<div class="wrap8">${Store.s.accts.map(x => `<button type="button" class="lc" data-act="mg-acct" data-id="${esc(x.id)}" aria-pressed="${ids.includes(x.id)}">${esc(x.name)}</button>`).join('')}</div>` : `<p class="aim-s">${L('Add an account first.', '먼저 계좌를 추가하세요.')}</p>`}
+    <p class="aim-s" style="margin:16px 0">${ids.length ? aimFigures(a) : L('With none picked, you type the number yourself.', '고르지 않으면 숫자를 직접 입력해요.')}</p><button class="btn btn-primary btn-block" data-act="close">${L('Done', '완료')}</button>`);
+}
+const MONEY_ACTS = {
+  'mo-eye': () => { hideAmt = !hideAmt; try { localStorage.setItem('ilsang.hide', hideAmt ? '1' : '0'); } catch (e) {} render(); },
+  'mo-open': el => { acOpen = acOpen === el.dataset.id ? '' : el.dataset.id; render(); },
+  'mo-anew': () => { ac = { isNew: true, id: newId(), name: '', kind: 'cash', bal: '', order: Math.max(0, ...Store.s.accts.map(a => a.order)) + 1 }; openAcct(); setTimeout(() => { const i = $('#ac-n'); if (i) i.focus(); }, 60); },
+  'mo-acct': el => { const a = acctById(el.dataset.id); if (!a) return; ac = { ...a }; openAcct(); },
+  'ac-kind': el => { acSync(); ac.kind = el.dataset.v; openAcct(); },
+  'ac-del': () => { const n = holdsOf(ac.id).length; if (!confirm(n ? L(`Delete this account and its ${n} ${n === 1 ? 'holding' : 'holdings'} from Ilsang?`, `이 계좌와 보유 종목 ${n}개를 일상에서 삭제할까요?`) : L('Delete this account from Ilsang?', '이 계좌를 일상에서 삭제할까요?'))) return; Money.dropAcct(ac.id); ac = null; closeSheet(); render(); toast(L('Deleted', '삭제됨')); },
+  'mo-hnew': el => editHold(null, el.dataset.id),
+  'mo-hold': el => { const h = Store.s.holds.find(x => x.id === el.dataset.id); if (h) editHold(h); },
+  'he-kind': el => { heSync(); const v = el.dataset.v; if ((v === 'cash') !== (he.kind === 'cash')) { he.sh = ''; if (v === 'cash') he.t = ''; } he.kind = v; he.picked = true; openHold(); },
+  'he-more': () => saveHold(true),
+  'he-del': () => { if (!confirm(L('Remove this holding from Ilsang?', '이 보유 종목을 일상에서 삭제할까요?'))) return; Money.dropHold(he.id); he = null; closeSheet(); render(); toast(L('Removed', '삭제됨')); },
+  'mc-open': openMoneyCheck, 'mt-open': openTargets, 'mg-open': el => openGoalAccts(el.dataset.id),
+  'mg-acct': el => { const g = { ...Store.s.money.goals }, l = linkedIds(mgSel), id = el.dataset.id, n = l.includes(id) ? l.filter(x => x !== id) : [...l, id]; if (n.length) g[mgSel] = n; else delete g[mgSel]; Money.prefs({ ...Store.s.money, goals: g }); render(); openGoalAccts(mgSel); },
+};
+AUTO.money = { name: ['The weekly money check is saved', '주간 돈 점검을 저장'], on: () => true, done: d => !!moneyWeek(fromIso(d)) };
+document.addEventListener('submit', e => { const f = { 'ac-form': saveAcct, 'he-form': () => saveHold(false), 'mc-form': saveMoneyCheck, 'mt-targets': saveTargets }[e.target.id]; if (f) { e.preventDefault(); f(); } });
+/* known funds pick their own type until one is tapped */
+document.addEventListener('input', e => {
+  if (e.target.id !== 'he-t' || !he || he.picked) return;
+  const t = e.target.value.trim().toUpperCase(), k = Object.keys(MK_GUESS).find(x => MK_GUESS[x].split(' ').includes(t)) || 'us';
+  he.kind = k; document.querySelectorAll('[data-act="he-kind"]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === k));
 });
 
 /* ---------- render / nav ---------- */
@@ -3216,7 +3432,7 @@ function openReminders() {
 }
 /* what's still on this phone and not in the Sheet yet */
 function openSync() {
-  const name = { saveMed: ['Medication', '약'], removeMed: ['Medication deleted', '약 삭제'], saveDoses: ['Medication log', '약 기록'], removeDose: ['Medication log undone', '약 기록 취소'], logFluid: ['Drink', '음료'], undoFluid: ['Undo drink', '음료 취소'], logFood: ['Food', '음식'], removeFood: ['Food removed', '음식 삭제'], saveCheckin: ['Check-in', '체크인'], logWorkout: ['Workout', '운동'], setPlanStatus: ['Workout done', '운동 완료'], setWeight: ['Lift weight', '운동 중량'], setGrocery: ['Groceries', '장보기'], saveMyMeal: ['My meal', '내 식단'], removeMyMeal: ['Meal removed', '식단 삭제'], saveTodo: ['To-do', '할 일'], removeTodo: ['To-do removed', '할 일 삭제'], saveRoutine: ['Routine', '루틴'], removeRoutine: ['Routine removed', '루틴 삭제'], saveList: ['List', '목록'], saveAim: ['Goal', '목표'], saveArea: ['Goal category', '목표 분류'], saveCheck: ['Sunday check', '일요일 점검'] };
+  const name = { setMoney: ['Money settings', '돈 설정'], saveAccount: ['Account', '계좌'], removeAccount: ['Account deleted', '계좌 삭제'], saveHolding: ['Holding', '보유 종목'], removeHolding: ['Holding removed', '보유 종목 삭제'], saveMoneyCheck: ['Money check', '돈 점검'], saveMed: ['Medication', '약'], removeMed: ['Medication deleted', '약 삭제'], saveDoses: ['Medication log', '약 기록'], removeDose: ['Medication log undone', '약 기록 취소'], logFluid: ['Drink', '음료'], undoFluid: ['Undo drink', '음료 취소'], logFood: ['Food', '음식'], removeFood: ['Food removed', '음식 삭제'], saveCheckin: ['Check-in', '체크인'], logWorkout: ['Workout', '운동'], setPlanStatus: ['Workout done', '운동 완료'], setWeight: ['Lift weight', '운동 중량'], setGrocery: ['Groceries', '장보기'], saveMyMeal: ['My meal', '내 식단'], removeMyMeal: ['Meal removed', '식단 삭제'], saveTodo: ['To-do', '할 일'], removeTodo: ['To-do removed', '할 일 삭제'], saveRoutine: ['Routine', '루틴'], removeRoutine: ['Routine removed', '루틴 삭제'], saveList: ['List', '목록'], saveAim: ['Goal', '목표'], saveArea: ['Goal category', '목표 분류'], saveCheck: ['Sunday check', '일요일 점검'] };
   const l = Q.all(), bad = l.some(o => o.bad);
   openSheet(`${sheetHead(L('Sync', '동기화'), bad ? L('Some changes weren\'t saved', '저장되지 않은 변경이 있어요') : L('Waiting for a connection', '연결을 기다리는 중'))}
     <p class="muted" style="margin:0 0 12px; font-size:14px">${bad ? L('They\'re still on this phone. Try again, or remove the ones that keep failing.', '아직 이 기기에 있어요. 다시 시도하거나 계속 실패하는 항목을 지울 수 있어요.') : L('These are safe on this phone and will save on their own.', '이 기기에 안전하게 있고 자동으로 저장돼요.')}</p>
@@ -3368,7 +3584,7 @@ function calToast(p, r) {
 /* ---------- events ---------- */
 const H = {
   ...PLAN_ACTS,
-  ...GOAL_ACTS, ...MED_ACTS,
+  ...GOAL_ACTS, ...MED_ACTS, ...MONEY_ACTS,
   go: el => { if (el.dataset.v) setProgView(el.dataset.v); closeSheet(true); go(el.dataset.to); },
   close: () => { closeSheet(); render(); }, // an active session stays saved; Resume brings it back
   resume: () => openWorkout(),
@@ -3519,10 +3735,10 @@ function refresh(manual) {
   const seen = writes;
   google.script.run.withSuccessHandler(st => {
     if (seen !== writes) { later(); Q.flush(); return; } // something was logged meanwhile: this copy is already old
-    const before = JSON.stringify(Store.s), named = st.name && !P.name;
+    const same = x => JSON.stringify({ ...x, priceAt: 0 }), before = same(Store.s), named = st.name && !P.name;
     if (named) { P.name = st.name; savePrefs(); }
     Store.s = norm(st); Store.save();
-    if ((named || JSON.stringify(Store.s) !== before) && !$('#layer .sheet')) softRender();
+    if ((named || same(Store.s) !== before) && !$('#layer .sheet')) softRender();
     if (manual) toast(L('Up to date with your Sheet', '시트와 동기화됨'));
   }).withFailureHandler(e => {
     if (!Store.s) screenMsg(L('Couldn\'t reach your Sheet', '시트에 연결하지 못했어요'), esc(e && e.message || e), `<button class="btn btn-primary" data-act="retry">${L('Try again', '다시 시도')}</button>`);
