@@ -1316,7 +1316,7 @@ const Store = {
   cached() { try { const c = JSON.parse(localStorage.getItem(this.key())); return c && c.v === 2 ? c : null; } catch (e) { return null; } },
   load() { this.s = this.cached(); if (!this.s) { this.s = buildSample(); this.save(); } return norm(this.s); },
   save() { try { localStorage.setItem(this.key(), JSON.stringify(this.s)); } catch (e) {} },
-  reset() { this.s = buildSample(); this.save(); },
+  reset() { this.s = norm(buildSample()); this.save(); },
 };
 /* Live mode: served by Apps Script, so google.script.run talks to the Sheet.
    Every write updates the screen first, then saves to the Sheet in the background. */
@@ -1369,16 +1369,17 @@ function remote(fn, ...args) {
     .withSuccessHandler(v => { pending--; writes++; res(v); settle(); })
     .withFailureHandler(e => { pending--; writes++; toast(L('That needs a connection. Check it and try again.', '연결이 필요해요. 확인하고 다시 시도해 주세요.'), true); rej(e); refresh(); })[fn](...args));
 }
+const planUndo = (r, was) => r.catch(() => { const p = Store.s.plan.find(x => x.id === was.id); if (p) { Object.assign(p, was); Store.save(); softRender(); } });
 const Api = {
   checkinFor(date) { return Store.s.checkins.find(c => c.date === date) || null; },
   setGoals(list) { Store.s.goals = GOALS.map(g => g[0]).filter(id => list.includes(id)); Store.save(); remote('setGoals', Store.s.goals, GOALS.filter(g => Store.s.goals.includes(g[0])).map(g => g[1]), kcalTarget()); },
   saveCheckin(c) { Store.s.checkins = Store.s.checkins.filter(x => x.date !== c.date).concat(c).sort((a, b) => a.date.localeCompare(b.date)); Store.save(); remote('saveCheckin', c); },
-  setPlanStatus(id, status, patch = {}) { const p = Store.s.plan.find(x => x.id === id); Object.assign(p, patch, { status }); Store.save(); if (LIVE && status === 'done') return { p, r: Q.add('setPlanStatus', [id, 'done', null, null]) }; const exList = status === 'approved' ? sessionTargets(p.session, false, p.quick).map(e => `${e.name} ${e.minutes ? e.reps + ' min' : e.timed ? `${e.sets}x${e.reps}s` : `${e.sets}x${e.reps}${e.w ? ` @ ${e.w} lb${e.each ? ' each' : ''}` : ''}`}`) : null;
-    const r = remote('setPlanStatus', id, status, patch.date ? patch : null, exList).then(v => { if (v) { p.eventId = v.eventId; Store.save(); } return v; }); return { p, r }; },
-  setQuick(id, on) { const p = Store.s.plan.find(x => x.id === id); const [h, m] = p.start.split(':').map(Number); const e = h * 60 + m + (on ? 30 : PROGRAM[p.session].mins) + 5;
+  setPlanStatus(id, status, patch = {}) { const p = Store.s.plan.find(x => x.id === id); if (!p) return { p: null, r: Promise.resolve() }; const was = { ...p }; Object.assign(p, patch, { status }); Store.save(); if (LIVE && status === 'done') return { p, r: Q.add('setPlanStatus', [id, 'done', null, null]) }; const exList = status === 'approved' ? sessionTargets(p.session, false, p.quick).map(e => `${e.name} ${e.minutes ? e.reps + ' min' : e.timed ? `${e.sets}x${e.reps}s` : `${e.sets}x${e.reps}${e.w ? ` @ ${e.w} lb${e.each ? ' each' : ''}` : ''}`}`) : null;
+    const r = remote('setPlanStatus', id, status, patch.date ? patch : null, exList).then(v => { if (v) { p.eventId = v.eventId; Store.save(); } return v; }); planUndo(r, was); return { p, r }; },
+  setQuick(id, on) { const p = Store.s.plan.find(x => x.id === id), was = { ...p }; const [h, m] = p.start.split(':').map(Number); const e = h * 60 + m + (on ? 30 : PROGRAM[p.session].mins) + 5;
     p.quick = on; p.end = `${pad(Math.floor(e / 60) % 24)}:${pad(e % 60)}`; Store.save();
     const exList = sessionTargets(p.session, false, on).map(x => `${x.name} ${x.minutes ? x.reps + ' min' : x.timed ? `${x.sets}x${x.reps}s` : `${x.sets}x${x.reps}${x.w ? ` @ ${x.w} lb${x.each ? ' each' : ''}` : ''}`}`);
-    return { p, r: remote('setQuick', id, on, p.end, exList) }; },
+    const r = remote('setQuick', id, on, p.end, exList); planUndo(r, was); return { p, r }; },
   logWorkout(w) { Store.s.workouts.push(w); Store.save(); remote('logWorkout', w); },
   setWeight(id, w) { Store.s.weights[id] = w; Store.save(); remote('setWeight', id, w); },
   toggleGrocery(id) { const g = Store.s.groceries.find(x => x.id === id); g.checked = !g.checked; Store.save(); remote('setGrocery', id, 'checked', g.checked); },
@@ -1638,7 +1639,7 @@ function foodCard(delay) {
     return `<div class="fslot"><div class="spread"><div class="eyebrow">${slotLabel(slot)}</div>${eaten.length ? `<button class="link muted" style="font-size:12px" data-act="food-open" data-slot="${slot}">+ ${L('Add', '추가')}</button>` : ''}</div>${items}${sugg}</div>`;
   }).join('');
   return `<section class="card food-card rise" style="animation-delay:${delay}s" aria-label="${L('Today\'s food', '오늘 먹은 것')}">
-    <div class="card-h"><h2>${L('Today\'s food', '오늘 먹은 것')}</h2><button class="link" data-act="go" data-to="eat">${L('Menu', '메뉴')} ${I.arrow.replace('<svg', '<svg width="14" height="14"')}</button></div>
+    <div class="card-h"><h2>${L('Today\'s food', '오늘 먹은 것')}</h2>${route === 'eat' ? '' : `<button class="link" data-act="go" data-to="eat">${L('Menu', '메뉴')} ${I.arrow.replace('<svg', '<svg width="14" height="14"')}</button>`}</div>
     <div class="meters">${meter(L('Calories', '칼로리'), n.kcal, kcalTarget(), '')}${meter(L('Protein', '단백질'), n.p, PROTEIN_TARGET, 'g')}</div>
     ${rows}
     ${n.drinks.length ? `<div class="muted" style="font-size:12px; margin-top:10px">${L(`Includes drinks: ${n.dk} kcal · ${n.dp} g protein`, `음료 포함: ${n.dk}kcal · 단백질 ${n.dp}g`)}</div>` : ''}
@@ -2043,7 +2044,7 @@ const DETAIL = {
   bed: () => [L('Sleep', '수면'), L('Tonight', '오늘 밤'), () => todayParts().bedCard],
 };
 function openDetail(k) { const [eb, title, body] = DETAIL[k](); openSheet(`${sheetHead(eb, title)}<div data-detail="${k}">${body()}</div>`); animateIn($('#layer')); }
-function refreshDetail() { const d = $('#layer [data-detail]'); if (!d) return; d.innerHTML = DETAIL[d.dataset.detail]()[2](); animateIn(d); }
+function refreshDetail() { const d = $('#layer [data-detail]'); if (!d) return; const open = openParts(d); d.innerHTML = DETAIL[d.dataset.detail]()[2](); reopen(d, open); animateIn(d); }
 
 function waterTile() {
   const st = waterStats(iso(today0()));
@@ -2141,6 +2142,7 @@ function openSwap(code, slot) {
 /* ---------- food logging sheet ---------- */
 let plate = null;
 function openFood(slot) {
+  if (plate && plate.custom && $('#cf-name')) plate.cf = [$('#cf-name').value, $('#cf-kcal').value, $('#cf-p').value];
   if (!plate) plate = { slot: slot || defaultSlot(), items: [], q: '', custom: false };
   if (slot) plate.slot = slot;
   const tot = plate.items.reduce((a, it) => { const f = it.f; a.k += f.kcal * it.qty; a.p += f.p * it.qty; return a; }, { k: 0, p: 0 });
@@ -2162,8 +2164,8 @@ function openFood(slot) {
     <input id="food-q" class="input" type="search" autocomplete="off" placeholder="${L('Search: bibimbap, chipotle bowl, eggs…', '검색: 비빔밥, 치폴레, 계란…')}" value="${esc(plate.q)}">
     <div id="food-results" class="food-results">${foodResults(plate.q, quick)}</div>
     ${plate.custom ? `<div class="card flat" style="padding:14px; margin-top:12px"><div class="eyebrow" style="margin-bottom:10px">${L('Add your own', '직접 입력')}</div>
-      <input id="cf-name" class="input" placeholder="${L('What was it?', '음식 이름')}" value="${esc(plate.q)}" style="margin-bottom:8px">
-      <div class="times"><input id="cf-kcal" class="input num" inputmode="numeric" placeholder="${L('Calories', '칼로리')}"><input id="cf-p" class="input num" inputmode="numeric" placeholder="${L('Protein (g)', '단백질 (g)')}"></div>
+      <input id="cf-name" class="input" placeholder="${L('What was it?', '음식 이름')}" value="${esc(plate.cf ? plate.cf[0] : plate.q)}" style="margin-bottom:8px">
+      <div class="times"><input id="cf-kcal" class="input num" inputmode="numeric" placeholder="${L('Calories', '칼로리')}" value="${esc(plate.cf ? plate.cf[1] : '')}"><input id="cf-p" class="input num" inputmode="numeric" placeholder="${L('Protein (g)', '단백질 (g)')}" value="${esc(plate.cf ? plate.cf[2] : '')}"></div>
       <button class="btn btn-ink btn-sm" style="margin-top:10px" data-act="food-custom-add">${L('Add to plate', '추가')}</button></div>` : ''}
     <p class="muted" style="font-size:11px; text-align:center; margin:10px 0 0">${L('Estimates for typical portions. Restaurant servings vary.', '일반적인 1인분 기준 추정치예요. 식당마다 차이가 있어요.')}</p>`);
 }
@@ -2545,7 +2547,7 @@ function openMedEd() {
 }
 function meSync() { if (!me) return; const v = (id, k) => { const x = $('#' + id); if (x) me[k] = x.value; }; v('me-n', 'name'); v('me-d', 'dose'); v('me-gap', 'gap'); v('me-max', 'max'); v('me-end', 'end'); v('me-c', 'count'); v('me-p', 'per'); }
 function saveMedEd() {
-  if (!me) return; meSync(); const e = me, w = e.was, ti = iso(today0()), err = m => { $('#me-err').textContent = m; }, name = e.name.trim().replace(/\s+/g, ' '), n = {};
+  if (!me) return; meSync(); const xt = $('#me-t') && $('#me-t').value; if (xt && !me.prn && !me.times.includes(xt)) me.times.push(xt); const e = me, w = e.was, ti = iso(today0()), err = m => { $('#me-err').textContent = m; }, name = e.name.trim().replace(/\s+/g, ' '), n = {};
   if (!name) return err(L('Type its name.', '약 이름을 입력하세요.'));
   for (const k of ['gap', 'max', 'count', 'per']) { const raw = String(e[k] ?? '').trim(), v = raw === '' ? null : Number(raw); if (v != null && !(v >= 0 && isFinite(v))) return err(L('Use plain numbers for amounts.', '개수는 숫자로 입력하세요.')); n[k] = v; }
   if (n.gap > 168) return err(L('Hours between can be up to 168.', '간격은 최대 168시간까지예요.'));
@@ -2675,7 +2677,7 @@ const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2
 let pl = { d: null, at: null, text: '', cal: true, busy: '', stale: false };
 const plDay = () => pl.d || iso(today0());
 const lists = () => Store.s.lists.filter(l => !l.off);
-const listOf = id => Store.s.lists.find(l => l.id === id) || Store.s.lists[0] || { id: '', name: 'To-do', ko: '할 일', color: '#6B7280' };
+const listOf = id => Store.s.lists.find(l => l.id === id) || lists()[0] || Store.s.lists[0] || { id: '', name: 'To-do', ko: '할 일', color: '#6B7280' };
 const listName = l => esc(L(l.name, l.ko || l.name));
 const colorOf = l => /^#[0-9a-f]{6}$/i.test(l.color) ? l.color : '#6B7280';
 /* three to-dos tick themselves from what's already logged; the training ones only show on training days */
@@ -2700,7 +2702,7 @@ function dayItems(d, idx = todoIndex()) {
     out.push({ id: r.id + '@' + d, rid: r.id, list: r.list, title: r.title, time: r.time, date: d, st: self || ticked ? 'done' : 'open', self, auto: r.auto });
   });
   rows.forEach(t => { if (t.st !== 'skip' && !(t.rid && Store.s.routines.some(r => r.id === t.rid))) out.push(t); }); // done rows of a removed routine stay
-  return out;
+  return out.filter(t => t.st === 'done' || !listOf(t.list).off); // a hidden list keeps its history, but asks for nothing
 }
 function dayStats(d, idx) {
   const it = dayItems(d, idx);
@@ -2722,7 +2724,7 @@ const Agenda = {
   need(m, force) {
     const c = this.all()[m];
     if (this.loading[m] || (!force && c && Date.now() - c.at < 6e5)) return;
-    const done = ev => { this.loading[m] = false; if (ev) { this.failed = false; this.all()[m] = { at: Date.now(), ev }; this.save(); } else this.failed = true; if (route === 'plan') softRender(); };
+    const done = ev => { this.loading[m] = false; if (ev) { this.failed = false; this.all()[m] = { at: Date.now(), ev }; this.save(); } else this.failed = true; if (route === 'plan') softRender(); if (ev && $('#layer .sheet:not(.closing) [data-move]')) openMove(openMove.id); };
     if (!LIVE) { const t = iso(today0()), x = iso(addDays(today0(), 1)); this.all()[m] = { at: Date.now(), ev: [{ id: 'e1', t: 'Team meeting', d: t, d2: t, s: '10:00', e: '11:00', loc: 'Room 4' }, { id: 'e2', t: 'Lunch with a friend', d: t, d2: t, s: '12:30', e: '13:30', loc: '' }, { id: 'e3', t: 'Trip', d: x, d2: iso(addDays(today0(), 3)), s: '', e: '', loc: '' }] }; return; }
     this.loading[m] = true; const [a, b] = this.range(m);
     google.script.run.withSuccessHandler(done).withFailureHandler(() => done(null)).getAgenda(a, b);
@@ -2730,7 +2732,7 @@ const Agenda = {
   on(d) { const c = this.all()[d.slice(0, 7)]; return c ? c.ev.filter(e => e.d <= d && e.d2 >= d) : null; },
 };
 /* re-draws unless you're typing a to-do; then it waits until you're done */
-function softRender() { if (!Store.s) return; const a = document.activeElement; if ((a && a.id === 'qa') || $('#layer .sheet')) { pl.stale = true; return; } render(); }
+function softRender() { if (!Store.s) return; if (busyScreen()) { pl.stale = true; return; } render(); }
 
 function schedule(d) {
   const ev = Agenda.on(d), ps = Store.s.plan.filter(p => p.date === d && ['proposed', 'approved', 'done'].includes(p.status)), mine = new Set(ps.map(p => p.eventId).filter(Boolean)), ids = new Set(Store.s.todos.map(t => t.ev).filter(Boolean));
@@ -2756,13 +2758,13 @@ function calendarCard(d, idx) {
       <div class="cal-nav"><button data-act="pl-nav" data-d="-1" ${iso(days[0]) <= oldest ? 'disabled' : ''} aria-label="${L('Earlier', '이전')}">${I.arrow.replace('<svg', '<svg style="transform:scaleX(-1)"')}</button><button data-act="pl-nav" data-d="1" aria-label="${L('Later', '다음')}">${I.arrow}</button></div></div>
     <div class="cal7">${[0, 1, 2, 3, 4, 5, 6].map(i => `<span>${L(DOW_EN[i].slice(0, 1), DOW_KO[i])}</span>`).join('')}${days.map(x => { const di = iso(x), s = dayStats(di, idx); return `<button class="pday ${di === ti ? 'now' : ''} ${x.getMonth() !== cur.getMonth() ? 'out' : ''}" data-act="pl-day" data-d="${di}" aria-pressed="${di === d}" aria-label="${dowLong(x)} ${mdate(x)}, ${s.n ? s.left ? L(`${s.left} left`, `${s.left}개 남음`) : L('all done', '모두 완료') : L('nothing planned', '할 일 없음')}">${dayRing(s)}<span class="n num">${x.getDate()}</span></button>`; }).join('')}</div></section>`;
 }
-const earlier = idx => { const ti = iso(today0()), from = iso(addDays(today0(), -14)); return Store.s.todos.filter(t => t.st === 'open' && !t.rid && !t.ev && t.date < ti && t.date >= from); };
+const earlier = idx => { const ti = iso(today0()), from = iso(addDays(today0(), -14)); return Store.s.todos.filter(t => t.st === 'open' && !t.rid && !t.ev && t.date < ti && t.date >= from && !listOf(t.list).off); };
 function renderPlan() {
   const d = plDay(), dt = fromIso(d), ti = iso(today0()), idx = todoIndex(), it = dayItems(d, idx), left = it.filter(t => t.st !== 'done').length, late = d === ti ? earlier() : [];
   Agenda.need(d.slice(0, 7));
   const rel = d === ti ? L('Today', '오늘') : d === iso(addDays(today0(), 1)) ? L('Tomorrow', '내일') : d === iso(addDays(today0(), -1)) ? L('Yesterday', '어제') : L('Plan', '할 일');
   const eb = `${rel}${it.length ? ` · ${left ? L(`${left} left`, `${left}개 남음`) : L('all done', '모두 완료')}` : ''}`;
-  const show = Store.s.lists.filter(l => !l.off || it.some(t => listOf(t.list).id === l.id));
+  const show = lists();
   return `${head(eb, L(`${DOWL_EN[dt.getDay()]}, ${MON[dt.getMonth()]} ${dt.getDate()}`, `${mdate(dt)} ${dowLong(dt)}`)).replace('<h1>', '<h1 style="font-size:clamp(26px, 7vw, 44px)">')}
     <div class="grid today-grid plan-grid"><div class="stack">${calendarCard(d, idx)}${schedule(d)}</div><div class="stack">
       ${late.length ? `<section class="card flat spread" style="padding:12px 18px"><span style="font-size:14px">${L(`${late.length} unfinished from earlier`, `지난 할 일 ${late.length}개`)}</span><button class="btn btn-sm btn-ghost" data-act="pl-late">${L('Move to today', '오늘로 옮기기')}</button></section>` : ''}
@@ -2832,9 +2834,11 @@ function addQuick() {
 
 /* add or edit one to-do or routine */
 let ed = null;
+/* the day after the to-do's own day, or tomorrow for an older one */
+const nextDay = e => { const t = iso(today0()), d = e.was || t; return iso(addDays(fromIso(d > t ? d : t), 1)); };
 const DAYS_ALL = '0123456', DAYS_WK = '12345';
 function openTodo() {
-  const e = ed, r = e.kind === 'routine', rep = !r ? 'no' : e.days === DAYS_ALL ? 'all' : e.days === DAYS_WK && !e.pick ? 'wk' : 'pick';
+  const e = ed, r = e.kind === 'routine', rep = !r ? 'no' : e.days === DAYS_ALL && !e.pick ? 'all' : e.days === DAYS_WK && !e.pick ? 'wk' : 'pick';
   const lab = (t, h) => `<div class="field"><span class="lab">${t}</span>${h}</div>`;
   openSheet(`${sheetHead(r ? L('Routine', '루틴') : L('To-do', '할 일'), e.isNew ? L('Add a to-do', '할 일 추가') : L('Edit', '수정'))}<form id="td-form" novalidate>
     <div class="field"><label for="td-t">${L('What', '내용')}</label><input id="td-t" class="input" value="${esc(e.title)}" maxlength="200" autocomplete="off"></div>
@@ -2846,7 +2850,7 @@ function openTodo() {
       : `<button type="button" class="lc" id="td-cal" style="margin-bottom:18px" data-act="td-cal" aria-pressed="${e.cal}" ${e.time ? '' : 'hidden'}>${I.cal}${L('On Google Calendar, 30 min', 'Google 캘린더, 30분')}</button>`}
     <p id="td-err" role="alert" style="margin:0 0 8px; min-height:18px; font-size:13px; color:var(--bad)"></p>
     <button class="btn btn-primary btn-block">${L('Save', '저장')}</button>
-    ${e.isNew ? '' : r ? `<button type="button" class="btn btn-line btn-block" style="margin-top:10px" data-act="td-end-r">${L('End this routine', '이 루틴 종료')}</button>` : `<div class="row" style="gap:10px; margin-top:10px"><button type="button" class="btn btn-ghost" style="flex:1" data-act="td-tmr">${L('Move to tomorrow', '내일로 옮기기')}</button><button type="button" class="btn btn-line" style="flex:1; color:var(--bad)" data-act="td-del">${e.ev ? L('Delete here and in calendar', '캘린더에서도 삭제') : L('Delete', '삭제')}</button></div>`}</form>`);
+    ${e.isNew ? '' : r ? `<button type="button" class="btn btn-line btn-block" style="margin-top:10px" data-act="td-end-r">${L('End this routine', '이 루틴 종료')}</button>` : `<div class="row" style="gap:10px; margin-top:10px"><button type="button" class="btn btn-ghost" style="flex:1" data-act="td-tmr" data-d="${nextDay(e)}">${nextDay(e) === iso(addDays(today0(), 1)) ? L('Move to tomorrow', '내일로 옮기기') : L(`Move to ${dow(fromIso(nextDay(e)))}, ${mdate(fromIso(nextDay(e)))}`, `${mdate(fromIso(nextDay(e)))}로 옮기기`)}</button><button type="button" class="btn btn-line" style="flex:1; color:var(--bad)" data-act="td-del">${e.ev ? L('Delete here and in calendar', '캘린더에서도 삭제') : L('Delete', '삭제')}</button></div>`}</form>`);
 }
 function edSync() { const v = id => $('#' + id); if (!v('td-t')) return; ed.title = v('td-t').value; ed.date = v('td-d').value; ed.time = v('td-time').value; if (v('td-end')) ed.end = v('td-end').value; }
 function newTodo(list, text) { const p = text ? parseTodo(text, plDay()) : { title: '', date: plDay(), time: '' }; ed = { isNew: true, kind: 'once', id: newId(), list, ...p, days: DAYS_ALL, end: '', auto: '', cal: true, ev: '', st: 'open' }; openTodo(); if (!text) setTimeout(() => { const i = $('#td-t'); if (i) i.focus(); }, 60); }
@@ -2861,7 +2865,8 @@ function saveEd() {
     saveR({ id: e.id, list: e.list, title, days: e.days, start: e.date, end: e.end || '', time: e.time || '', auto: e.auto || '' });
   } else Todo.commit({ id: e.id, date: e.date, list: e.list, title, time: e.time || '', st: e.st, rid: '', ev: e.ev || '' }, e.cal);
   pl.list = e.list; if (e.fromQuick) pl.text = '';
-  ed = null; closeSheet(); render(); toast(L('Saved', '저장됨'));
+  const moved = e.kind !== 'routine' && !e.isNew && e.was && e.was !== e.date;
+  ed = null; closeSheet(); render(); toast(moved ? L(`Moved to ${dowLong(fromIso(e.date))}, ${mdate(fromIso(e.date))}`, `${mdate(fromIso(e.date))} ${dowLong(fromIso(e.date))}로 옮겼어요`) : L('Saved', '저장됨'));
 }
 /* tapping a routine's name on a day */
 function openRoutineDay(t) {
@@ -2894,11 +2899,11 @@ const PLAN_ACTS = {
   'pl-nav': el => { const c = fromIso(pl.at || plDay()); pl.at = iso(new Date(c.getFullYear(), c.getMonth() + +el.dataset.d, 1)); render(); },
   'pl-day': el => { pl.d = el.dataset.d === iso(today0()) ? null : el.dataset.d; pl.at = null; render(); },
   'pl-tick': el => { const t = Todo.find(el.dataset.id); if (!t) return; const done = t.st === 'done';
-    if (t.self) { const [a, b] = t.auto === 'protein' ? ['food log', '식사'] : t.auto === 'meds' ? ['medications', '약'] : ['workout log', '운동']; return toast(L(`Ticked from your ${a}`, `${b} 기록에서 자동으로 완료됐어요`)); }
+    if (t.self) { const [a, b] = t.auto === 'protein' ? ['food log', '식사'] : t.auto === 'meds' ? ['medications', '약'] : t.auto === 'money' ? ['money check', '돈 점검'] : ['workout log', '운동']; return toast(L(`Ticked from your ${a}`, `${b} 기록에서 자동으로 완료됐어요`)); }
     const row = { id: t.id, date: t.date, list: t.list, title: t.title, time: t.time || '', st: done ? 'open' : 'done', rid: t.rid || '', ev: t.ev || '' };
     Todo.save(row); const stepped = Aim.fromTodo(row, !done); render();
     if (!done && !stepped && !dayItems(plDay()).some(x => x.st !== 'done')) toast(L('Everything done. Nice work.', '모두 끝냈어요. 수고했어요.')); },
-  'pl-edit': el => { const t = Todo.find(el.dataset.id); if (!t) return; if (t.rid) return openRoutineDay(t); ed = { ...t, kind: 'once', cal: !!t.ev }; openTodo(); },
+  'pl-edit': el => { const t = Todo.find(el.dataset.id); if (!t) return; if (t.rid) return openRoutineDay(t); ed = { ...t, kind: 'once', cal: !!t.ev, was: t.date }; openTodo(); },
   'pl-add': el => newTodo(el.dataset.l),
   'pl-more': () => { newTodo(qaList().id, pl.text); ed.cal = pl.cal; ed.fromQuick = true; openTodo(); },
   'pl-cal': () => { pl.cal = !pl.cal; $('#qa-p').innerHTML = quickChips(); },
@@ -2916,7 +2921,7 @@ const PLAN_ACTS = {
   'td-dow': el => { edSync(); const v = el.dataset.v; ed.pick = true; ed.days = (ed.days.includes(v) ? ed.days.replace(v, '') : ed.days + v).split('').sort().join(''); openTodo(); },
   'td-auto': el => { edSync(); ed.auto = el.dataset.v; openTodo(); },
   'td-cal': el => { edSync(); ed.cal = !ed.cal; el.setAttribute('aria-pressed', ed.cal); },
-  'td-tmr': () => { edSync(); ed.date = iso(addDays(today0(), 1)); saveEd(); },
+  'td-tmr': el => { edSync(); ed.date = $('#td-d').value = el.dataset.d; saveEd(); },
   'td-del': () => { const t = Store.s.todos.find(x => x.id === ed.id); ed = null; closeSheet(); if (t) Todo.del(t); render(); toast(L('Deleted', '삭제됨')); },
   'td-end-r': () => { const r = Store.s.routines.find(x => x.id === ed.id), y = iso(addDays(today0(), -1)); if (!r || !confirm(L('End this routine from today? Days you already ticked stay.', '오늘부터 이 루틴을 끝낼까요? 이미 완료한 날은 남아요.'))) return;
     if (r.start > y) { Store.s.routines = Store.s.routines.filter(x => x !== r); Store.save(); remote('removeRoutine', r.id); } else saveR({ ...r, end: y });
@@ -2930,7 +2935,7 @@ document.addEventListener('input', e => {
   if (e.target.id === 'qa') { pl.text = e.target.value; $('#qa-p').innerHTML = quickChips(); }
   if (e.target.id === 'td-time' && $('#td-cal')) $('#td-cal').hidden = !e.target.value;
 });
-document.addEventListener('focusout', e => { if (e.target.id === 'qa' && pl.stale) setTimeout(() => { if (pl.stale && document.activeElement.id !== 'qa' && !$('#layer .sheet')) { pl.stale = false; if (route === 'plan') render(); } }, 250); });
+document.addEventListener('focusout', e => { if (e.target.id === 'qa' && pl.stale) setTimeout(() => { if (pl.stale && document.activeElement.id !== 'qa' && !sheetOpen()) { pl.stale = false; if (route === 'plan') render(); } }, 250); });
 
 /* ---------- life goals ---------- */
 const FOCUS_MAX = 3, CLIMB = 8, AIM_KINDS = [['steps', 'Steps', '단계'], ['number', 'A number', '숫자'], ['habit', 'Times a week', '주간 횟수']];
@@ -3063,7 +3068,7 @@ function openAimEd() {
     ${lab(L('Category', '분류'), `<div class="wrap8">${Store.s.areas.filter(r => !r.off || r.id === e.area).map(r => `<button type="button" class="lc" style="--c:${colorOf(r)}" data-act="ae-area" data-v="${esc(r.id)}" aria-pressed="${e.area === r.id}"><i></i>${listName(r)}</button>`).join('')}<button type="button" class="lc" data-act="ae-cats">${L('Edit categories', '분류 편집')}</button></div>`)}
     ${lab(L('Track it with', '기록 방법'), `<div class="wrap8">${AIM_KINDS.map(([v, en, ko]) => `<button type="button" class="lc" data-act="ae-kind" data-v="${v}" aria-pressed="${e.kind === v}">${L(en, ko)}</button>`).join('')}</div>`)}
     ${e.kind === 'steps' ? `<div class="field"><label for="ae-s">${L('Steps, one per line', '단계, 한 줄에 하나씩')}</label><textarea id="ae-s" class="input" rows="6" style="height:auto; padding:12px 14px; line-height:1.5; resize:vertical">${esc(e.lines)}</textarea></div>`
-    : e.kind === 'number' ? `<div class="times">${inp('ae-now', L('Now', '지금'), e.now, 'inputmode="decimal"')}${inp('ae-target', L('Target', '목표'), e.target, 'inputmode="decimal"')}${inp('ae-start', L('Started from', '시작점'), e.start, 'inputmode="decimal" placeholder="0"')}${inp('ae-unit', L('Unit ($ for money)', '단위 (돈은 $)'), e.unit, 'maxlength="30"')}</div>`
+    : e.kind === 'number' ? `<div class="times">${e.was && followsMoney(e.was) ? '' : inp('ae-now', L('Now', '지금'), e.now, 'inputmode="decimal"')}${inp('ae-target', L('Target', '목표'), e.target, 'inputmode="decimal"')}${inp('ae-start', L('Started from', '시작점'), e.start, 'inputmode="decimal" placeholder="0"')}${inp('ae-unit', L('Unit ($ for money)', '단위 (돈은 $)'), e.unit, 'maxlength="30"')}</div>`
     : `<div class="times">${inp('ae-target', L('Times a week', '일주일에 몇 번'), e.target, 'inputmode="numeric"')}${inp('ae-unit', L('What you count', '무엇을 세나요'), e.unit, 'maxlength="30"')}</div>${lab(L('Counted by', '세는 방법'), `<div class="wrap8">${[['', L('I tap it', '직접 누르기')], ['workouts', L('Workouts in Train', '운동 탭 기록')]].map(([v, t]) => `<button type="button" class="lc" data-act="ae-auto" data-v="${v}" aria-pressed="${(e.auto || '') === v}">${t}</button>`).join('')}</div>`)}`}
     ${e.kind === 'habit' ? '' : inp('ae-by', L('Finish date (optional)', '목표 날짜 (선택)'), e.by, 'type="date"')}
     ${inp('ae-why', L('Why it matters (optional)', '왜 중요한가요 (선택)'), e.why, 'maxlength="200"')}
@@ -3397,11 +3402,17 @@ function animateIn(el) {
     el.querySelectorAll('.bottle .level').forEach(g => g.style.transform = `translateY(${g.dataset.to}px)`);
   }, 30);
 }
-let shownRoute = null;
+let shownRoute = null, drawnAt = 0, drawnDay = '';
+/* a recipe or list you opened stays open when the screen redraws itself */
+const partKey = d => { const c = d.closest('article, section'), h = c && c.querySelector('h3, h2'); return (h ? h.textContent : '') + '|' + (d.querySelector('summary') || d).textContent.replace(/\d+/g, ''); };
+const openParts = el => [...el.querySelectorAll('details[open]')].map(partKey);
+const reopen = (el, l) => { if (l.length) el.querySelectorAll('details').forEach(d => { if (l.includes(partKey(d))) d.open = true; }); };
 function render(scrollTop) {
   const el = $('#screen');
-  el.classList.toggle('quiet', shownRoute === route); shownRoute = route; // cards fade in only when the tab changes
+  const same = shownRoute === route, open = same ? openParts(el) : [], q = same && document.activeElement && document.activeElement.id === 'qa' ? document.activeElement.selectionStart : null;
+  el.classList.toggle('quiet', same); shownRoute = route; drawnAt = Date.now(); drawnDay = iso(today0()); // cards fade in only when the tab changes
   el.innerHTML = resumeBar() + { today: renderToday, plan: renderPlan, train: renderTrain, eat: renderEat, progress: renderProgress }[route]();
+  reopen(el, open); if (q != null && $('#qa')) { $('#qa').focus({ preventScroll: true }); try { $('#qa').setSelectionRange(q, q); } catch (e) {} }
   renderNav();
   if (scrollTop) window.scrollTo({ top: 0 });
   animateIn(el); refreshDetail(); checkStamps(); checkWorld();
@@ -3419,11 +3430,13 @@ function refreshFluids() {
   refreshDetail(); checkStamps(); checkWorld();
   lastWaterMl = waterStats(iso(today0())).water;
 }
-function go(to) { if (to === route) return; route = to; if (to === 'plan') { pl.d = pl.at = null; } try { history.replaceState(null, '', '#' + to); } catch (e) {} render(true); }
+function go(to) { if (to === route) { if (to === 'plan') pl.d = pl.at = null; return render(true); } route = to; if (to === 'plan') { pl.d = pl.at = null; } try { history.replaceState(null, '', '#' + to); } catch (e) {} render(true); }
 
 /* ---------- sheets ---------- */
+const sheetOpen = () => $('#layer .sheet:not(.closing)');
+let closeT = 0;
 function openSheet(html, { full = false } = {}) {
-  const layer = $('#layer'); const existing = layer.querySelector('.sheet');
+  const layer = $('#layer'); const existing = sheetOpen(); clearTimeout(closeT);
   if (existing && !full && !existing.classList.contains('full')) { existing.innerHTML = '<div class="grab"></div>' + html; return; }
   closeSheet(true);
   layer.innerHTML = `<div class="scrim" data-act="close"></div><div class="sheet ${full ? 'full' : ''}" role="dialog" aria-modal="true">${full ? '' : '<div class="grab"></div>'}${html}</div>`;
@@ -3431,11 +3444,11 @@ function openSheet(html, { full = false } = {}) {
   document.body.style.overflow = 'hidden';
 }
 function closeSheet(instant) {
-  const layer = $('#layer'); const s = layer.querySelector('.sheet'); if (!s) return;
-  clearInterval(restTimer); clearInterval(clockTimer);
+  const layer = $('#layer'); const s = layer.querySelector('.sheet'); if (!s || (!instant && s.classList.contains('closing'))) return;
+  clearInterval(restTimer); clearInterval(clockTimer); clearTimeout(closeT);
   if (instant) { layer.innerHTML = ''; document.body.style.overflow = ''; return; }
-  s.classList.remove('open'); layer.querySelector('.scrim').classList.remove('open');
-  setTimeout(() => { layer.innerHTML = ''; document.body.style.overflow = ''; }, 380);
+  layer.querySelectorAll('.scrim, .sheet').forEach(x => { x.classList.remove('open'); x.classList.add('closing'); x.style.pointerEvents = 'none'; });
+  document.body.style.overflow = ''; closeT = setTimeout(() => { layer.innerHTML = ''; }, 380);
 }
 const sheetHead = (eyebrow, title) => `<div class="sheet-h"><div><div class="eyebrow">${eyebrow}</div><h2>${title}</h2></div><button class="x" data-act="close" aria-label="${L('Close', '닫기')}">${I.x}</button></div>`;
 let toastT;
@@ -3464,13 +3477,14 @@ function openCheckin() {
 
 /* other drinks */
 let drinkSel = null, drinkMl = 0;
+const drinkLabel = () => { const d = drink(drinkSel); return L(`Log ${d.en.toLowerCase()} · ${drinkMl} ml`, `${d.ko} ${drinkMl}ml 기록`); };
 function openDrinks() {
   if (!drinkSel) { drinkSel = 'coffee'; drinkMl = drink('coffee').ml; }
   const d = drink(drinkSel);
   openSheet(`${sheetHead(L('Log a drink', '음료 기록'), L('What did you have?', '무엇을 마셨나요?'))}
     <div class="drink-grid">${DRINKS.filter(x => x.id !== 'water').map(x => `<button class="drink-opt" aria-pressed="${x.id === drinkSel}" data-act="drink-pick" data-id="${x.id}"><i style="background:${x.c}"></i><b>${L(x.en, x.ko)}</b><span>${x.ml} ml${x.caf ? L(' · caffeine', ' · 카페인') : ''}${x.alc ? L(' · alcohol', ' · 알코올') : ''}${x.water ? L(' · counts as water', ' · 물로 계산') : ''}</span></button>`).join('')}</div>
     <div class="field"><span class="lab">${L('Amount', '양')}</span><div class="stepper"><button data-act="drink-ml" data-d="-50" aria-label="-50 ml">${I.minus}</button><input class="input num" id="drink-ml" inputmode="numeric" value="${drinkMl}" aria-label="ml"><button data-act="drink-ml" data-d="50" aria-label="+50 ml">${I.plus}</button></div></div>
-    <button class="btn btn-primary btn-block" data-act="drink-log">${L(`Log ${L(d.en, d.ko).toLowerCase()} · ${drinkMl} ml`, `${d.ko} ${drinkMl}ml 기록`)}</button>`);
+    <button class="btn btn-primary btn-block" data-act="drink-log">${drinkLabel()}</button>`);
 }
 
 /* settings */
@@ -3542,7 +3556,7 @@ function openSettings() {
     : `<section class="card flat" style="margin-top:14px"><div class="spread"><div><div style="font-weight:500">${L('Preview build', '미리보기 버전')}</div><div class="muted" style="font-size:13px">${L('Running on sample data. Open Ilsang from its live link to use your real Sheet.', '샘플 데이터로 실행 중이에요. 실제 시트를 쓰려면 실제 앱 링크로 여세요.')}</div></div><span class="chip warn">${L('Sample', '샘플')}</span></div>
       <button class="btn btn-line btn-sm" style="margin-top:14px" data-act="reset">${L('Reset sample data', '샘플 데이터 초기화')}</button></section>`}`);
 }
-function setPref(k, v) { P[k] = v; savePrefs(); if (k === 'lang' && Store.s.reminders) saveRem({}); applyPrefs(); render(); if ($('#layer .sheet')) openSettings(); }
+function setPref(k, v) { P[k] = v; savePrefs(); if (k === 'lang' && Store.s.reminders) saveRem({}); applyPrefs(); render(); if (sheetOpen()) openSettings(); }
 
 /* move */
 /* cardio-only day: only days with no live session (no weights and no cardio planned) */
@@ -3560,21 +3574,22 @@ function openCardioDay() {
     const time = !cardioSlotsCache ? L('Finding a free time…', '빈 시간 찾는 중…') : sl && sl.start ? `${fmtTime(sl.start)} – ${fmtTime(sl.end)}` : L('No free 50 min in your calendar', '캘린더에 빈 50분이 없어요');
     return `<button class="food-opt" data-act="cardio-pick" data-d="${iso(d)}" ${cardioSlotsCache && !(sl && sl.start) ? 'disabled style="opacity:.5"' : ''}><span><b>${dowLong(d)} · ${mdate(d)}</b><br><span class="muted">${time}</span></span><span class="muted" style="font-size:12px">${wk ? L('This week', '이번 주') : L('Next week', '다음 주')}</span></button>`; };
   openSheet(`${sheetHead(L('Cardio-only day', '유산소 데이'), L('Pick an open day', '빈 날을 고르세요'))}
-    <p class="muted" style="font-size:13px; margin:0 0 12px; line-height:1.5">${L('35 min incline walk or run, then 10 min core. No weights. Only days with nothing planned are listed, at the first free time in your calendar.', '인클라인 걷기 또는 달리기 35분 후 코어 10분. 웨이트 없음. 아무 운동도 없는 날만, 캘린더의 첫 빈 시간으로 보여 줘요.')}</p>
+    <p data-cardio class="muted" style="font-size:13px; margin:0 0 12px; line-height:1.5">${L('35 min incline walk or run, then 10 min core. No weights. Only days with nothing planned are listed, at the first free time in your calendar.', '인클라인 걷기 또는 달리기 35분 후 코어 10분. 웨이트 없음. 아무 운동도 없는 날만, 캘린더의 첫 빈 시간으로 보여 줘요.')}</p>
     ${days.length ? days.map(row).join('') : `<p class="muted">${L('Every day this week and next already has a session. Decline or move one to open a day.', '이번 주와 다음 주 모든 날에 운동이 있어요. 하나를 거절하거나 옮기면 날이 비어요.')}</p>`}`);
   if (cardioSlotsCache || !days.length) return;
-  const fill = list => { cardioSlotsCache = {}; list.forEach(x => cardioSlotsCache[x.date] = x); if ($('#layer .sheet')) openCardioDay(); };
+  const fill = list => { cardioSlotsCache = {}; list.forEach(x => cardioSlotsCache[x.date] = x); if ($('#layer .sheet:not(.closing) [data-cardio]')) openCardioDay(); };
   if (!LIVE) return fill(days.map(d => { const we = d.getDay() === 0 || d.getDay() === 6; return { date: iso(d), start: we ? '15:00' : '18:30', end: we ? '15:50' : '19:20' }; }));
-  remote('cardioSlots', days.map(iso), PROGRAM.C.mins + 5).then(fill).catch(() => { cardioSlotsCache = null; closeSheet(); });
+  remote('cardioSlots', days.map(iso), PROGRAM.C.mins + 5).then(fill).catch(() => { cardioSlotsCache = null; if ($('#layer [data-cardio]')) closeSheet(); });
 }
 function openMove(id) {
+  if (!Store.s.plan.some(x => x.id === id)) return render();
   const p = Store.s.plan.find(x => x.id === id); const d = fromIso(p.date), n = addDays(d, 1);
-  openMove.opts = [
-    { date: p.date, start: '20:00', label: `${dow(d)} ${fmtTime('20:00')}`, why: L('Same day, later', '같은 날, 더 늦게') },
-    { date: p.date, start: '12:00', label: `${dow(d)} ${fmtTime('12:00')}`, why: L('30-min lunch version', '30분 점심 버전') },
-    { date: iso(n), start: '18:00', label: `${dow(n)} ${fmtTime('18:00')}`, why: L('Next day, evening', '다음 날 저녁') },
-  ];
-  openSheet(`${sheetHead(sessName(p.session), L('Move to…', '언제로 옮길까요?'))}<div class="stack">${openMove.opts.map((o, i) => `<button class="card spread" style="text-align:left; padding:16px 18px" data-act="move-pick" data-id="${id}" data-i="${i}"><span><b style="font-size:16px">${o.label}</b><br><span class="muted" style="font-size:13px">${o.why} · ${L('free on your calendar', '캘린더 비어 있음')}</span></span>${I.arrow.replace('<svg', '<svg width="20" height="20"')}</button>`).join('')}</div>`);
+  const ti = iso(today0()), n2 = addDays(d, 2), now = nowHM(), taken = (x, st, en) => { const c = Agenda.all()[x.slice(0, 7)], ev = c && Date.now() - c.at < 6e5 ? Agenda.on(x) : null; if (!ev) return null; return ev.find(e => e.id !== p.eventId && e.s && (e.d < x ? '00:00' : e.s) < en && (e.d2 > x ? '24:00' : e.e || e.s) > st) || Store.s.plan.find(q => q !== p && q.date === x && LIVE_ST.includes(q.status)) || false; };
+  const O = (x, start, why) => { const di = iso(x), [h, m] = start.split(':').map(Number), e = h * 60 + m + (start === '12:00' || p.quick ? 35 : PROGRAM[p.session].mins + 5), c = taken(di, start, `${pad(Math.floor(e / 60))}:${pad(e % 60)}`); return { date: di, start, label: `${dow(x)} ${fmtTime(start)}`, why, busy: c === null ? '' : c ? L(`overlaps ${c.t || sessName(c.session)}`, `${c.t || sessName(c.session)}와 겹침`) : L('free on your calendar', '캘린더 비어 있음') }; };
+  [...new Set([d, n, n2].map(x => iso(x).slice(0, 7)))].forEach(m => Agenda.need(m)); openMove.id = id;
+  openMove.opts = [O(d, '20:00', L('Same day, later', '같은 날, 더 늦게')), O(d, '12:00', L('30-min lunch version', '30분 점심 버전')), O(n, '18:00', L('Next day, evening', '다음 날 저녁')), O(n2, '18:00', L('Two days later, evening', '이틀 뒤 저녁'))]
+    .filter(o => (o.date > ti || (o.date === ti && o.start > now)) && !(o.date === p.date && o.start === p.start)).slice(0, 3);
+  openSheet(`${sheetHead(sessName(p.session), L('Move to…', '언제로 옮길까요?'))}<div class="stack" data-move>${openMove.opts.map((o, i) => `<button class="card spread" style="text-align:left; padding:16px 18px" data-act="move-pick" data-id="${id}" data-i="${i}"><span><b style="font-size:16px">${o.label}</b><br><span class="muted" style="font-size:13px">${o.why}${o.busy ? ' · ' + esc(o.busy) : ''}</span></span>${I.arrow.replace('<svg', '<svg width="20" height="20"')}</button>`).join('')}</div>`);
 }
 
 /* workout logger */
@@ -3597,7 +3612,7 @@ const resumeBar = () => { if (!active) return ''; const d = sum(active.ex.map(e 
 function startWorkout(id) {
   if (active && active.planId === id) return openWorkout();
   if (active && !confirm(L(`${sessName(active.session)} is still in progress. Discard it and start this one?`, `${sessName(active.session)}이(가) 아직 진행 중이에요. 지우고 새로 시작할까요?`))) return openWorkout();
-  const p = Store.s.plan.find(x => x.id === id);
+  const p = Store.s.plan.find(x => x.id === id); if (!p) return render();
   const rd = readiness(Api.checkinFor(iso(today0())));
   const light = !!(rd && rd.light);
   active = { planId: id, session: p.session, light, t0: Date.now(), ex: sessionTargets(p.session, light, p.quick).map(e => ({ ...e, log: [...Array(e.sets)].map(() => ({ w: e.w, r: e.reps, done: false })) })) };
@@ -3620,16 +3635,18 @@ function renderWorkout() {
     </section>`).join('')}
     <button class="btn btn-line btn-block" style="margin:6px 0 24px" data-act="cancel-wk">${L('Cancel session', '세션 취소')}</button>
     <div class="rest" id="rest"><span class="eyebrow" style="color:var(--on-dark-muted)">${L('Rest', '휴식')}</span><b id="rest-t">0:00</b><div class="bar"><i id="rest-b" style="width:100%"></i></div><button data-act="rest-skip">${L('Skip', '건너뛰기')}</button></div>`;
-  const s = $('#layer .sheet.full');
-  if (s) { const y = s.scrollTop; s.innerHTML = html; s.scrollTop = y; } else openSheet(html, { full: true });
+  const s = $('#layer .sheet.full:not(.closing)');
+  if (s) { const y = s.scrollTop, open = [...s.querySelectorAll('details')].map(d => d.open), was = $('#wk-clock').textContent, rest = $('#rest').classList.contains('on'); s.innerHTML = html; s.querySelectorAll('details').forEach((d, i) => d.open = open[i]); $('#wk-clock').textContent = was; $('#rest').classList.toggle('on', rest); if (rest && restTick) restTick(); s.scrollTop = y; } else openSheet(html, { full: true });
 }
+let restTick = null; // the rest timer keeps showing while you adjust the next set
 function startRest(sec) {
   clearInterval(restTimer); const el = $('#rest'); if (!el) return; el.classList.add('on');
   const end = Date.now() + sec * 1000;
-  const tick = () => { const left = Math.max(0, Math.round((end - Date.now()) / 1000)); const t = $('#rest-t'), b = $('#rest-b'); if (!t) return clearInterval(restTimer); t.textContent = `${Math.floor(left / 60)}:${pad(left % 60)}`; b.style.width = (left / sec * 100) + '%'; if (!left) { clearInterval(restTimer); el.classList.remove('on'); navigator.vibrate && navigator.vibrate(200); } };
-  tick(); restTimer = setInterval(tick, 250);
+  const tick = () => { const left = Math.max(0, Math.round((end - Date.now()) / 1000)); const t = $('#rest-t'), b = $('#rest-b'); if (!t) return clearInterval(restTimer); const el = $('#rest'); t.textContent = `${Math.floor(left / 60)}:${pad(left % 60)}`; b.style.width = (left / sec * 100) + '%'; if (!left) { clearInterval(restTimer); el.classList.remove('on'); navigator.vibrate && navigator.vibrate(200); } };
+  restTick = tick; tick(); restTimer = setInterval(tick, 250);
 }
 function finishWorkout() {
+  if (!active) return; if (!active.ex.some(e => e.log.some(x => x.done))) return toast(L('Tick at least one set first, or cancel the session below', '세트를 하나 이상 체크하거나 아래에서 세션을 취소하세요'), true);
   const a = active; const mins = Math.max(1, Math.round((Date.now() - a.t0) / 6e4));
   const ex = a.ex.map(e => { const done = e.log.filter(s => s.done); const hit = done.length === e.sets && done.every(s => s.r >= e.reps); return { id: e.id, name: e.name, label: e.label, sets: done.length, reps: Math.round(avg(done.map(s => s.r))) || 0, w: done.length ? Math.max(...done.map(s => s.w)) : e.w, hit, inc: e.inc, timed: e.timed, minutes: !!e.minutes }; });
   const next = [];
@@ -3638,7 +3655,7 @@ function finishWorkout() {
   Api.setPlanStatus(a.planId, 'done');
   const vol = sum(ex.map(e => e.sets * e.reps * (e.w || 0))); const sets = sum(ex.map(e => e.sets));
   clearInterval(clockTimer); clearInterval(restTimer);
-  const s = $('#layer .sheet');
+  const s = sheetOpen();
   s.innerHTML = `${sheetHead(L('Workout complete', '운동 완료'), L('Nice work.', '수고했어요.'))}
     <div class="summary-hero"><div class="eyebrow" style="color:var(--on-dark-muted)">${sessName(a.session)}</div><h3>${L(`${sets} sets in ${mins} min`, `${mins}분 동안 ${sets}세트`)}</h3>
       <div class="sum-grid"><div><b class="num">${vol.toLocaleString()}</b><span>${L('lb moved', 'lb 들어 올림')}</span></div><div><b class="num">${next.filter(n => n.up).length}</b><span>${L('lifts going up', '중량 증가')}</span></div><div><b class="num">${workoutWeekStreak() + 1}</b><span>${L('week streak', '주 연속')}</span></div></div></div>
@@ -3655,6 +3672,8 @@ function calToast(p, r) {
 }
 
 /* ---------- events ---------- */
+window.addEventListener('error', e => { if (e.error) toast(L('That didn\'t work. Close Ilsang, open it and try again.', '처리하지 못했어요. 앱을 닫았다 열고 다시 시도해 주세요.'), true); });
+const stillSaving = el => { const y = String(el.dataset.id).startsWith('tmp'); if (y) toast(L('Still saving that day. Try again in a second.', '저장 중이에요. 잠시 후 다시 눌러 주세요.'), true); return y; };
 const H = {
   ...PLAN_ACTS,
   ...GOAL_ACTS, ...MED_ACTS, ...MONEY_ACTS, ...PAPER_ACTS,
@@ -3671,17 +3690,17 @@ const H = {
   'set-font': el => setPref('font', el.dataset.v),
   checkin: openCheckin,
   scale: el => { ciDraft[el.dataset.k] = +el.dataset.v; el.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === el)); },
-  wstep: el => { const i = $('#ci-w'); i.value = (i.value.trim() === '' ? parseFloat(i.dataset.base) : parseFloat(i.value) + parseFloat(el.dataset.d)).toFixed(1); },
+  wstep: el => { const i = $('#ci-w'); const v = parseFloat(i.value); i.value = (isNaN(v) ? parseFloat(i.dataset.base) : v + parseFloat(el.dataset.d)).toFixed(1); },
   water: el => { const ml = +el.dataset.ml; Api.logFluid('water', ml); const w = waterStats(iso(today0())).water; refreshFluids(); toast(w >= WATER_GOAL && w - ml < WATER_GOAL ? L('2 L reached. Goal met for today!', '2L 달성! 오늘 목표 완료!') : L(`+${ml} ml · ${liters(w)} L today`, `+${ml}ml · 오늘 ${liters(w)}L`)); },
   'water-undo': () => { const f = Api.undoFluid(); refreshFluids(); if (f) toast(L(`Removed ${L(drink(f.kind).en, drink(f.kind).ko).toLowerCase()} · ${f.ml} ml`, `${drink(f.kind).ko} ${f.ml}ml 삭제`)); },
   'drink-open': () => { drinkSel = null; openDrinks(); },
   'drink-pick': el => { drinkSel = el.dataset.id; drinkMl = drink(drinkSel).ml; openDrinks(); },
   'drink-ml': el => { drinkMl = Math.max(0, (parseInt($('#drink-ml').value) || 0) + +el.dataset.d); openDrinks(); },
-  'drink-log': () => { const ml = parseInt($('#drink-ml').value) || drinkMl; if (!ml) return; Api.logFluid(drinkSel, ml); const d = drink(drinkSel); closeSheet(); refreshFluids(); toast(L(`Logged ${d.en.toLowerCase()} · ${ml} ml`, `${d.ko} ${ml}ml 기록됨`)); },
-  approve: el => { if (el.dataset.id.startsWith('tmp')) return toast(L('Still saving that day. Try again in a second.', '저장 중이에요. 잠시 후 다시 눌러 주세요.'), true); const { p, r } = Api.setPlanStatus(el.dataset.id, 'approved'); render(); calToast(p, r); },
-  decline: el => { Api.setPlanStatus(el.dataset.id, 'declined'); render(); toast(L('Declined. Your coach will suggest another slot.', '거절됨. 코치가 다른 시간을 제안할게요.')); },
+  'drink-log': () => { const ml = parseInt($('#drink-ml').value) || 0; if (ml <= 0) return toast(L('Type how much you had', '마신 양을 입력하세요'), true); Api.logFluid(drinkSel, ml); const d = drink(drinkSel); closeSheet(); refreshFluids(); toast(L(`Logged ${d.en.toLowerCase()} · ${ml} ml`, `${d.ko} ${ml}ml 기록됨`)); },
+  approve: el => { if (stillSaving(el)) return; const { p, r } = Api.setPlanStatus(el.dataset.id, 'approved'); render(); calToast(p, r); },
+  decline: el => { if (stillSaving(el)) return; Api.setPlanStatus(el.dataset.id, 'declined'); render(); toast(L('Declined. Your coach will suggest another slot.', '거절됨. 코치가 다른 시간을 제안할게요.')); },
   undo: el => { Api.setPlanStatus(el.dataset.id, 'proposed'); render(); },
-  move: el => openMove(el.dataset.id),
+  move: el => { if (!stillSaving(el)) openMove(el.dataset.id); },
   detail: el => openDetail(el.dataset.k),
   'world-pick': el => { worldSel = el.dataset.k; const old = $('.world-card'), t = document.createElement('div'); t.innerHTML = worldCard(); const n = t.firstElementChild; n.classList.remove('rise'); n.querySelector('details').open = old.querySelector('details').open; n.querySelectorAll('.bar > i[data-w]').forEach(b => b.style.width = b.dataset.w + '%'); old.replaceWith(n); const f = n.querySelector(`.pl[data-k="${worldSel}"]`); if (f) f.focus({ preventScroll: true }); },
   newhome: openNewHome,
@@ -3694,15 +3713,16 @@ const H = {
   'mm-edit': el => { const m = Store.s.myMeals.find(x => x.id === el.dataset.id); mm = { id: m.id, name: m.name, serves: m.serves, lines: m.items.map(x => x.q).join('\n'), stepsText: m.steps.join('\n'), rows: m.items.map(x => ({ ...x })) }; openMyMeal(); },
   'mm-calc': () => { mmSync(); const lines = mm.lines.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 25);
     if (!lines.length) return toast(L('Add at least one ingredient', '재료를 하나 이상 입력하세요'), true);
-    const keep = {}; mm.rows.forEach(r => keep[r.q] = r); mm.busy = true; openMyMeal();
+    const keep = {}; mm.rows.forEach(r => keep[r.q] = r); mm.busy = true; const cur = mm; openMyMeal();
     estimateParts(lines.map(x => parsePart(x.split(',')[0]))).then(({ out }) => {
-      mm.busy = false;
+      if (mm !== cur) return; mmSync(); mm.busy = false;
       mm.rows = out.map((o, i) => { const q = lines[i]; if (keep[q] && !keep[q].missing && keep[q].kcal !== '') return keep[q];
         return o.missing ? { q, kcal: '', p: '', missing: true } : { q, name: L(o.f.en, o.f.ko), portion: o.qty !== 1 ? `${+o.qty.toFixed(2)} × ${L(o.f.sv, o.f.svk)}` : L(o.f.sv, o.f.svk), kcal: Math.round(o.f.kcal * o.qty), p: Math.round(o.f.p * o.qty) }; });
-      if ($('#layer .sheet')) openMyMeal();
-    }).catch(() => { mm.busy = false; if ($('#layer .sheet')) openMyMeal(); }); },
+      if ($('#mm-name')) openMyMeal();
+    }).catch(() => { if (mm !== cur) return; mmSync(); mm.busy = false; if ($('#mm-name')) openMyMeal(); toast(L('Couldn\'t calculate that. Try again.', '계산하지 못했어요. 다시 시도해 주세요.'), true); }); },
   'mm-del-row': el => { mmSync(); const i = +el.dataset.i, r = mm.rows[i]; mm.rows.splice(i, 1); mm.lines = mm.lines.split('\n').filter(x => x.trim() !== r.q).join('\n'); openMyMeal(); },
   'mm-save': () => { mmSync(); if (!mm.name) return toast(L('Give it a name', '이름을 입력하세요'), true);
+    if (mm.lines.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 25).join('\n') !== mm.rows.map(r => r.q).join('\n')) return toast(L('Your ingredients changed. Tap Calculate first', '재료가 바뀌었어요. 먼저 계산하기를 누르세요'), true);
     if (mm.rows.some(r => r.kcal === '' || isNaN(+r.kcal))) return toast(L('Fill in calories for every ingredient, or remove it', '모든 재료의 칼로리를 입력하거나 삭제하세요'), true);
     const t = mmTotals(); const m = { id: mm.id || 'mm' + Date.now(), name: mm.name, ko: mm.name, serves: mm.serves, items: mm.rows.map(r => ({ q: r.q, kcal: Math.round(+r.kcal), p: Math.round(+r.p || 0) })), kcal: t.ks, p: t.ps, steps: mm.stepsText.split('\n').map(x => x.trim()).filter(Boolean) };
     Api.saveMyMeal(m); mm = null; closeSheet(); render(); toast(L(`Saved ${m.name} · ${m.kcal} kcal, ${m.p} g protein per serving`, `${m.name} 저장 · 1인분 ${m.kcal}kcal, 단백질 ${m.p}g`)); },
@@ -3713,12 +3733,12 @@ const H = {
   'cardio-day': () => { cardioSlotsCache = null; openCardioDay(); },
   'cardio-pick': el => { const sl = cardioSlotsCache && cardioSlotsCache[el.dataset.d]; if (!sl || !sl.start) return;
     if (Store.s.plan.some(p => p.date === sl.date && LIVE_ST.includes(p.status))) return toast(L('That day already has a session.', '그날은 이미 운동이 있어요.'), true);
-    const p = { id: 'tmp' + Date.now(), date: sl.date, start: sl.start, end: sl.end, session: 'C', quick: false, status: 'proposed', note: 'Cardio-only day you picked', noteKo: '직접 고른 유산소 데이' };
-    Api.addPlan(p).then(v => { if (v && v.error === 'taken') { Store.s.plan = Store.s.plan.filter(x => x !== p); Store.save(); render(); toast(L('That day already has a session in your Sheet.', '시트에서 그날 이미 운동이 있어요.'), true); } });
+    const p = { id: (LIVE ? 'tmp' : 'new') + Date.now(), date: sl.date, start: sl.start, end: sl.end, session: 'C', quick: false, status: 'proposed', note: 'Cardio-only day you picked', noteKo: '직접 고른 유산소 데이' };
+    Api.addPlan(p).then(v => { if (v && v.error === 'taken') { Store.s.plan = Store.s.plan.filter(x => x !== p); Store.save(); render(); toast(L('That day already has a session in your Sheet.', '시트에서 그날 이미 운동이 있어요.'), true); } else softRender(); }).catch(() => { Store.s.plan = Store.s.plan.filter(x => x !== p && x.id !== p.id); Store.save(); softRender(); });
     closeSheet(); render(); toast(L(`Cardio day added for ${dow(fromIso(sl.date))} ${fmtTime(sl.start)}. Tap Approve to put it on your calendar.`, `${dow(fromIso(sl.date))} ${fmtTime(sl.start)} 유산소 데이 추가. 승인하면 캘린더에 들어가요.`)); },
-  quick: el => { const p0 = Store.s.plan.find(x => x.id === el.dataset.id); const { p, r } = Api.setQuick(el.dataset.id, !p0.quick); render(); toast(p.quick ? L(`30-min version: 3 lifts + 10 min cardio, done by ${fmtTime(p.end)}`, `30분 버전: 웨이트 3개 + 유산소 10분, ${fmtTime(p.end)} 종료`) : L('Back to the full session', '전체 세션으로 돌아왔어요')); if (p.status === 'approved') r.then(v => v && toast(L('Calendar updated', '캘린더 업데이트됨'))); },
+  quick: el => { if (stillSaving(el)) return; const p0 = Store.s.plan.find(x => x.id === el.dataset.id); const { p, r } = Api.setQuick(el.dataset.id, !p0.quick); render(); toast(p.quick ? L(`30-min version: 3 lifts + 10 min cardio, done by ${fmtTime(p.end)}`, `30분 버전: 웨이트 3개 + 유산소 10분, ${fmtTime(p.end)} 종료`) : L('Back to the full session', '전체 세션으로 돌아왔어요')); if (p.status === 'approved') r.then(v => v && toast(L('Calendar updated', '캘린더 업데이트됨'))).catch(() => {}); },
   'move-pick': el => { const o = openMove.opts[+el.dataset.i]; const p = Store.s.plan.find(x => x.id === el.dataset.id); const [h, m] = o.start.split(':').map(Number); const q = o.start === '12:00' || !!p.quick; const e = h * 60 + m + (q ? 35 : PROGRAM[p.session].mins + 5); const res = Api.setPlanStatus(p.id, 'approved', { date: o.date, start: o.start, end: `${pad(Math.floor(e / 60))}:${pad(e % 60)}`, quick: q }); closeSheet(); render(); calToast(res.p, res.r); },
-  start: el => startWorkout(el.dataset.id),
+  start: el => { if (!stillSaving(el)) startWorkout(el.dataset.id); },
   tick: el => { const e = active.ex[+el.dataset.i], s = e.log[+el.dataset.j]; s.done = !s.done; saveActive(); renderWorkout(); if (s.done && e.rest) startRest(e.rest); },
   adj: el => { const s = active.ex[+el.dataset.i].log[+el.dataset.j]; const f = el.dataset.f; s[f] = Math.max(0, +(s[f] + parseFloat(el.dataset.d)).toFixed(1)); saveActive(); renderWorkout(); },
   'rest-skip': () => { clearInterval(restTimer); $('#rest').classList.remove('on'); },
@@ -3738,9 +3758,9 @@ const H = {
   'ai-est': () => {
     const text = ($('#ai-text').value || '').trim();
     if (!text) return toast(L('Type what you ate first', '먼저 먹은 것을 입력하세요'), true);
-    plate.ai = text; plate.busy = true; openFood();
+    const cur = plate; plate.ai = text; plate.busy = true; openFood();
     estimateMeal(text).then(res => {
-      plate.busy = false;
+      if (plate !== cur) return; plate.busy = false;
       res.items.forEach(it => plate.items.push(it));
       const notes = [];
       if (res.near.length) notes.push(L(`Closest match used for ${res.near.map(o => `"${o.raw}" (${o.f.en})`).join(', ')}. Remove it and search below if it's off.`, `비슷한 음식으로 계산: ${res.near.map(o => `"${o.raw}" (${o.f.ko})`).join(', ')}. 다르면 빼고 검색하세요.`));
@@ -3748,12 +3768,12 @@ const H = {
       if (res.usda) notes.push(L('Amounts not in your list come from USDA FoodData Central. Adjust × if your portion differs.', '목록에 없는 음식은 USDA FoodData Central 기준이에요. 양이 다르면 ×를 조절하세요.'));
       if (res.missing.length) notes.push(L(`Couldn't find: ${res.missing.join(', ')}. Search or add it yourself below.`, `찾지 못함: ${res.missing.join(', ')}. 아래에서 검색하거나 직접 입력하세요.`));
       plate.aiNote = notes.join(' '); plate.ai = res.missing.length ? res.missing.join(', ') : '';
-      if ($('#layer .sheet')) openFood();
-    }).catch(() => { plate.busy = false; if ($('#layer .sheet')) openFood(); });
+      if ($('#ai-text')) openFood();
+    }).catch(() => { if (plate !== cur) return; plate.busy = false; if ($('#ai-text')) openFood(); toast(L('Couldn\'t estimate that. Try again or search below.', '추정하지 못했어요. 다시 시도하거나 아래에서 검색하세요.'), true); });
   },
-  'food-custom': () => { plate.custom = true; openFood(); },
-  'food-custom-add': () => { const name = $('#cf-name').value.trim(), k = parseFloat($('#cf-kcal').value), pr = parseFloat($('#cf-p').value) || 0; if (!name || isNaN(k)) return toast(L('Add a name and calories', '이름과 칼로리를 입력하세요'), true); plate.items.push({ f: { id: 'custom', en: name, ko: name, sv: '1 serving', svk: '1인분', kcal: k, p: pr }, qty: 1 }); plate.custom = false; plate.q = ''; openFood(); },
-  'food-log': () => { if (!plate || !plate.items.length) return; const d = iso(today0()), tm = nowHM(); const entries = plate.items.map((it, i) => ({ id: 'fd' + Date.now() + i, date: d, time: tm, slot: plate.slot, name: it.f.en, nameKo: it.f.ko, qty: it.qty, kcal: Math.round(it.f.kcal * it.qty), p: Math.round(it.f.p * it.qty), source: it.f.id === 'custom' ? 'custom' : it.f.id === 'usda' ? 'usda estimate' : String(it.f.id).startsWith('my:') ? 'my meal' : 'database' })); Api.logFood(entries); const k = sum(entries.map(e => e.kcal)), pr = sum(entries.map(e => e.p)); plate = null; closeSheet(); render(); toast(L(`Logged · about ${k} kcal, ${pr} g protein`, `기록됨 · 약 ${k}kcal, 단백질 ${pr}g`)); },
+  'food-custom': () => { plate.custom = false; plate.cf = null; openFood(); plate.custom = true; openFood(); const k = $('#cf-kcal'); k.scrollIntoView({ block: 'center' }); k.focus({ preventScroll: true }); },
+  'food-custom-add': () => { const name = $('#cf-name').value.trim(), k = parseFloat($('#cf-kcal').value), pr = parseFloat($('#cf-p').value) || 0; if (!name || isNaN(k)) return toast(L('Add a name and calories', '이름과 칼로리를 입력하세요'), true); plate.items.push({ f: { id: 'custom', en: name, ko: name, sv: '1 serving', svk: '1인분', kcal: k, p: pr }, qty: 1 }); plate.custom = false; plate.cf = null; plate.q = ''; openFood(); sheetOpen().scrollTop = 0; },
+  'food-log': () => { if (!plate || !plate.items.length) return; if (plate.custom && $('#cf-kcal') && $('#cf-kcal').value.trim()) return toast(L('Tap "Add to plate" for the food you typed first', '직접 입력한 음식의 "추가"를 먼저 누르세요'), true); const d = iso(today0()), tm = nowHM(); const entries = plate.items.map((it, i) => ({ id: 'fd' + Date.now() + i, date: d, time: tm, slot: plate.slot, name: it.f.en, nameKo: it.f.ko, qty: it.qty, kcal: Math.round(it.f.kcal * it.qty), p: Math.round(it.f.p * it.qty), source: it.f.id === 'custom' ? 'custom' : it.f.id === 'usda' ? 'usda estimate' : String(it.f.id).startsWith('my:') ? 'my meal' : 'database' })); Api.logFood(entries); const k = sum(entries.map(e => e.kcal)), pr = sum(entries.map(e => e.p)); plate = null; closeSheet(); render(); toast(L(`Logged · about ${k} kcal, ${pr} g protein`, `기록됨 · 약 ${k}kcal, 단백질 ${pr}g`)); },
   'food-del': el => { Api.removeFood(el.dataset.id); render(); },
   ate: el => { const m = Store.s.meals.find(x => x.day === iso(today0()) && x.slot === el.dataset.slot); if (!m) return; Api.logFood([{ id: 'fd' + Date.now(), date: m.day, time: nowHM(), slot: m.slot, name: m.dish, nameKo: m.dishKo || m.dish, qty: 1, kcal: m.kcal, p: m.p, source: 'plan' }]); render(); toast(L(`Nice · ${m.p} g protein logged`, `좋아요 · 단백질 ${m.p}g 기록`)); },
   shake: () => { Api.logFluid('shake', 300); render(); toast(L('Protein shake logged · 24 g protein', '단백질 쉐이크 기록 · 단백질 24g')); },
@@ -3772,11 +3792,12 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset.act === 'gro') { Api.toggleGrocery(t.dataset.id); t.closest('.gro').classList.toggle('checked', t.checked); }
-  if (t.dataset.price) { const v = parseFloat(t.value); if (!isNaN(v) && v >= 0) { Api.setPrice(t.dataset.price, v); render(); toast(L('Price saved. Future menus use it.', '가격 저장됨. 다음 메뉴부터 반영돼요.')); } }
+  if (t.dataset.price) { const v = parseFloat(t.value); if (!isNaN(v) && v >= 0) { Api.setPrice(t.dataset.price, v); setTimeout(softRender, 300); toast(L('Price saved. Future menus use it.', '가격 저장됨. 다음 메뉴부터 반영돼요.')); } }
   if (t.id === 'set-name') { P.name = t.value.trim() || P.name; savePrefs(); render(); }
   if (t.id === 'drink-ml') drinkMl = Math.max(0, parseInt(t.value) || 0);
 });
 document.addEventListener('input', e => {
+  if (e.target.id === 'drink-ml') { drinkMl = Math.max(0, parseInt(e.target.value) || 0); const b = $('[data-act="drink-log"]'); if (b) b.textContent = drinkLabel(); }
   if (e.target.id === 'ai-text' && plate) plate.ai = e.target.value;
   if (e.target.dataset && e.target.dataset.mm && mm) { const r = mm.rows[+e.target.dataset.i]; r[e.target.dataset.mm] = e.target.value; if (e.target.dataset.mm === 'kcal' && e.target.value !== '') r.missing = false; mmSync(); const t = $('#mm-total'); if (t) t.innerHTML = mmTotalHtml(mmTotals()); }
   if (e.target.id === 'mm-serves' && mm) { mmSync(); const t = $('#mm-total'); if (t) t.innerHTML = mmTotalHtml(mmTotals()); }
@@ -3787,12 +3808,13 @@ document.addEventListener('submit', e => {
   const f = new FormData(e.target);
   const miss = ['quality', 'stress', 'energy'].filter(k => !ciDraft[k]);
   if (miss.length) { $('#ci-err').textContent = L(`Pick a number for ${miss.join(', ')}.`, '수면의 질, 스트레스, 에너지를 모두 선택해 주세요.'); return; }
-  const w = parseFloat(f.get('weight'));
+  const wt = String(f.get('weight') || '').trim().replace(',', '.'), w = parseFloat(wt);
+  if (wt && !(w > 0)) { $('#ci-err').textContent = L('Type your weight as a number, or leave it empty.', '체중은 숫자로 입력하거나 비워 두세요.'); return; }
   Api.saveCheckin({ date: ciDraft.date, bed: f.get('bed'), wake: f.get('wake'), quality: ciDraft.quality, stress: ciDraft.stress, energy: ciDraft.energy, weight: isNaN(w) ? null : w });
   closeSheet(); render(); const rd = readiness(Api.checkinFor(ciDraft.date));
   toast(rd.light ? L(`Saved · light day today (${rd.reason})`, `저장됨 · 오늘은 가볍게 (${rd.reason})`) : L(`Saved · readiness ${rd.score}, full session`, `저장됨 · 준비도 ${rd.score}, 정상 강도`));
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#layer .sheet')) closeSheet(); else if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('.world .pl')) { e.preventDefault(); e.target.closest('.pl').dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheetOpen()) H.close(); else if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('.world .pl')) { e.preventDefault(); e.target.closest('.pl').dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyPrefs);
 
 /* ---------- boot ---------- */
@@ -3802,11 +3824,13 @@ function screenMsg(title, body, action) {
 }
 /* keeps every open device in step: a window left open looks for changes made elsewhere once a minute, then every five
    minutes when nobody has touched it for a while. Never while a panel is open or something is being typed. */
-let syncedAt = 0, touchedAt = Date.now(), syncEvery = 60000;
-const busyScreen = () => !!$('#layer .sheet') || !!document.getElementById('lock') || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
+let syncedAt = 0, touchedAt = Date.now(), typedAt = 0, syncEvery = 60000;
+const typing = () => { const a = document.activeElement; if (!a || !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.type === 'checkbox') return false; return a.id !== 'qa' || Date.now() - Math.max(typedAt, touchedAt) < 30000; };
+const busyScreen = () => !!sheetOpen() || !!document.getElementById('lock') || typing();
+document.addEventListener('input', () => { typedAt = Date.now(); });
 function keepInStep(back) {
   if (!Store.s || document.visibilityState !== 'visible' || busyScreen()) return;
-  if (pl.stale) { pl.stale = false; render(); }
+  if (pl.stale || drawnDay !== iso(today0()) || Date.now() - drawnAt > 6e5) { pl.stale = false; render(); } // also after midnight, and every ten minutes so "Next up" follows the clock
   const age = Date.now() - syncedAt, due = back === true ? Math.min(15000, syncEvery) : Date.now() - touchedAt < 6e5 ? syncEvery : syncEvery * 5;
   if (navigator.onLine !== false && age >= due) refresh();
 }
@@ -3838,7 +3862,7 @@ if (LIVE) {
   let shown = iso(today0());
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return Q.flush(); // leaving: send what's waiting now
-    if ($('#layer .sheet')) return Q.flush();
+    if (sheetOpen()) return Q.flush();
     if (Store.s && shown !== iso(today0())) { shown = iso(today0()); render(); }
     refresh();
   });
