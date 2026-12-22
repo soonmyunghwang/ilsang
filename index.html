@@ -85,7 +85,8 @@ b,strong{font-weight:500}
 .app{min-height:100dvh; display:grid; grid-template-columns:1fr}
 .rail{display:none}
 main{min-width:0}
-.screen{max-width:1180px; margin:0 auto; padding:calc(env(safe-area-inset-top,0px) + 22px) 18px calc(118px + var(--safe-b))}
+html{scrollbar-gutter:stable}
+.screen{box-sizing:border-box; width:100%; max-width:1180px; margin:0 auto; padding:calc(env(safe-area-inset-top,0px) + 22px) 18px calc(118px + var(--safe-b))}
 .head{display:flex; align-items:flex-end; justify-content:space-between; gap:16px; margin:6px 0 22px}
 .head h1{font:300 clamp(32px, 8.6vw, 62px)/1.02 var(--display); letter-spacing:-.012em; margin:10px 0 0}
 .head h1 .dot{color:var(--accent-strong)}
@@ -845,6 +846,13 @@ main{min-width:0}
 .mo-n b{display:block; font-weight:500; font-size:15px; line-height:1.4}
 .mo-n span{display:block; font-size:13px; line-height:1.5; color:var(--muted); margin-top:3px}
 .card-h + .mo-r, .card-h + .mo-n{border-top:0}
+/* the paper */
+.pp-s{padding:18px 0; border-top:1px solid var(--line)}
+.pp-s:first-child{border-top:0; padding-top:4px}
+.pp-s h3{font:500 17px/1.35 var(--sans); margin:4px 0 6px; letter-spacing:-.012em; text-wrap:pretty; overflow-wrap:anywhere}
+.pp-s p{margin:0; font-size:15px; line-height:1.55; color:var(--ink-2); text-wrap:pretty; overflow-wrap:anywhere}
+.pp-l{display:inline-flex; align-items:center; min-height:44px; font-size:13px; color:var(--muted); text-decoration:underline; text-underline-offset:3px; overflow-wrap:anywhere}
+.pp-end{text-align:center; padding:22px 0 6px; border-top:1px solid var(--line)}
 /* medications */
 .med-g{border-top:1px solid var(--line); padding:8px 0 4px; margin-top:6px}
 .med-g .btn-sm{height:40px}
@@ -1301,7 +1309,7 @@ const GROUP_KO = { Protein: '단백질', Produce: '채소 · 과일', 'Cans and 
 const SLOT_KO = { Breakfast: '아침', Lunch: '점심', Dinner: '저녁' };
 
 /* ---------- data layer ---------- */
-const norm = s => { s.accts = s.accts || []; s.holds = s.holds || []; s.mchecks = s.mchecks || []; s.mnews = s.mnews || []; s.money = { targets: {}, goals: {}, ...s.money }; s.meds = s.meds || []; s.medLog = s.medLog || []; s.medOld = s.medOld || {}; s.medUsed = s.medUsed || {}; s.aims = s.aims || []; s.areas = s.areas || []; s.checks = s.checks || []; s.lists = s.lists || []; s.routines = s.routines || []; s.todos = s.todos || []; s.trainDays = s.trainDays || {}; s.doneDays = s.doneDays || {}; s.myMeals = s.myMeals || []; s.steps = s.steps || {}; s.foods = s.foods || []; s.program = s.program || {}; s.fluids = s.fluids || []; s.weights = s.weights || {}; s.missing = s.missing || {}; linkAims(s); return s; };
+const norm = s => { s.paper = s.paper || []; s.reads = s.reads || []; s.accts = s.accts || []; s.holds = s.holds || []; s.mchecks = s.mchecks || []; s.mnews = s.mnews || []; s.money = { targets: {}, goals: {}, ...s.money }; s.meds = s.meds || []; s.medLog = s.medLog || []; s.medOld = s.medOld || {}; s.medUsed = s.medUsed || {}; s.aims = s.aims || []; s.areas = s.areas || []; s.checks = s.checks || []; s.lists = s.lists || []; s.routines = s.routines || []; s.todos = s.todos || []; s.trainDays = s.trainDays || {}; s.doneDays = s.doneDays || {}; s.myMeals = s.myMeals || []; s.steps = s.steps || {}; s.foods = s.foods || []; s.program = s.program || {}; s.fluids = s.fluids || []; s.weights = s.weights || {}; s.missing = s.missing || {}; linkAims(s); return s; };
 const Store = {
   s: null,
   key() { return LIVE ? 'ilsang.live.v1' : 'kept.v2'; },
@@ -1316,7 +1324,7 @@ const LIVE = !!(window.google && google.script && google.script.run);
 let pending = 0, writes = 0, wantRefresh = 0; // wantRefresh: 1 = quiet, 2 = asked for by the user
 /* Saves wait here, on the device, until the Sheet confirms them, so closing the app or losing signal never drops one.
    Calendar changes and lookups aren't queued: they need a connection and answer right away. */
-const QUEUED = ['setChoice', 'logFood', 'removeFood', 'saveCheckin', 'logFluid', 'undoFluid', 'logWorkout', 'setWeight', 'setGrocery', 'setGoals', 'setReminders', 'setMissing', 'saveMyMeal', 'removeMyMeal', 'saveTodo', 'removeTodo', 'saveRoutine', 'removeRoutine', 'saveList', 'saveAim', 'saveArea', 'saveCheck', 'saveMed', 'removeMed', 'saveDoses', 'removeDose', 'setMoney', 'saveAccount', 'removeAccount', 'saveHolding', 'removeHolding', 'saveMoneyCheck'];
+const QUEUED = ['setChoice', 'logFood', 'removeFood', 'saveCheckin', 'logFluid', 'undoFluid', 'logWorkout', 'setWeight', 'setGrocery', 'setGoals', 'setReminders', 'setMissing', 'saveMyMeal', 'removeMyMeal', 'saveTodo', 'removeTodo', 'saveRoutine', 'removeRoutine', 'saveList', 'saveAim', 'saveArea', 'saveCheck', 'saveMed', 'removeMed', 'saveDoses', 'removeDose', 'setMoney', 'saveAccount', 'removeAccount', 'saveHolding', 'removeHolding', 'saveMoneyCheck', 'savePaper', 'finishPaper'];
 const Q = {
   key: 'ilsang.queue.v1', mem: [], sending: false, fails: 0, timer: 0, tick: 0,
   all() { try { return JSON.parse(localStorage.getItem(this.key)) || []; } catch (e) { return this.mem; } },
@@ -1817,7 +1825,7 @@ function checkStamps() {
   if (fresh.length) setTimeout(() => toast(L(`New stamp: ${fresh.map(s => s.name).join(', ')}`, `새 스탬프: ${fresh.map(s => s.name).join(', ')}`)), 2800);
 }
 /* ---------- the world: XP, levels, weekly challenges and rest days, all worked out from what's already logged ---------- */
-const XP = { workout: 30, water: 20, steps: 20, checkin: 10, food: 10, todo: 5, challenge: 50, step: 40, check: 20, med: 10, money: 20 }, TODO_CAP = 10, REST_MAX = 3, CH_FROM = '2026-12-21';
+const XP = { workout: 30, water: 20, steps: 20, checkin: 10, food: 10, todo: 5, challenge: 50, step: 40, check: 20, med: 10, money: 20, paper: 10 }, TODO_CAP = 10, REST_MAX = 3, CH_FROM = '2026-12-21';
 /* check-in streak with rest days: one is added in the first week and every Monday after, up to three; a missed day uses one */
 function streakInfo() {
   const set = new Set(Store.s.checkins.map(c => c.date)), ds = [...set].sort(), ti = iso(today0()), used = new Set();
@@ -1865,7 +1873,7 @@ const levelNeeds = lv => 75 + 25 * lv; // level 1 to 2 takes 100 XP, and each le
 function worldState() {
   const log = worldLog(), now = iso(mondayOf(today0())), first = now < CH_FROM ? CH_FROM : now;
   let won = 0; for (let m = CH_FROM; m <= now; m = iso(addDays(fromIso(m), 7))) won += challengesFor(m, log).filter(c => c.got).length;
-  const c = { workout: log.workout.length, water: log.water.length, steps: log.steps.length, checkin: log.checkin.length, food: log.food.length, todo: sum(Object.values(log.done).map(n => Math.min(n, TODO_CAP))), challenge: won, step: aimSteps().length, check: Store.s.checks.length, med: medDays().length, money: Store.s.mchecks.length };
+  const c = { workout: log.workout.length, water: log.water.length, steps: log.steps.length, checkin: log.checkin.length, food: log.food.length, todo: sum(Object.values(log.done).map(n => Math.min(n, TODO_CAP))), challenge: won, step: aimSteps().length, check: Store.s.checks.length, med: medDays().length, money: Store.s.mchecks.length, paper: Store.s.reads.length };
   const total = Object.keys(XP).reduce((a, k) => a + XP[k] * c[k], 0);
   let lv = 1, xp = total; while (xp >= levelNeeds(lv)) xp -= levelNeeds(lv++);
   const miles = journey().miles, n = { yard: c.workout, pond: c.water, road: Math.floor(miles), garden: c.food, study: sum(Object.values(log.done)), lamp: c.checkin + log.bed.length, peak: c.step }, st = {};
@@ -1932,7 +1940,7 @@ function worldCard() {
     <div class="bar milestone" style="margin:10px 0 12px"><i data-w="${w.xp / w.need * 100}"></i></div>${worldArt(w, g)}
     <div class="world-info" aria-live="polite">${info}${k === 'peak' ? `<button class="link" style="min-height:44px; display:flex" data-act="to-goals">${L('Open your goals', '목표 보기')}</button>` : ''}</div>
     ${next ? `<p class="muted world-next">${L(`Next arrival at level ${next[0]}: ${next[2].toLowerCase()}.`, `레벨 ${next[0]}에 새로 생겨요: ${next[3]}`)}</p>` : ''}
-    <details><summary>${L('How you earn XP', 'XP 얻는 방법')}</summary>${row('Workouts', '운동', 'workout')}${row('Weekly challenges', '주간 도전', 'challenge')}${row('2 L water days', '물 2L 달성일', 'water')}${row('10,000-step days', '1만 보 달성일', 'steps')}${row('Goal steps', '목표 단계', 'step')}${row('Sunday checks', '일요일 점검', 'check')}${w.c.med ? row('Medication days', '약 기록 완료일', 'med') : ''}${w.c.money ? row('Money checks', '돈 점검', 'money') : ''}${row('Check-ins', '체크인', 'checkin')}${row('Days with food logged', '음식 기록한 날', 'food')}${row('To-dos, up to 10 a day', '할 일 (하루 10개까지)', 'todo')}</details></section>`;
+    <details><summary>${L('How you earn XP', 'XP 얻는 방법')}</summary>${row('Workouts', '운동', 'workout')}${row('Weekly challenges', '주간 도전', 'challenge')}${row('2 L water days', '물 2L 달성일', 'water')}${row('10,000-step days', '1만 보 달성일', 'steps')}${row('Goal steps', '목표 단계', 'step')}${row('Sunday checks', '일요일 점검', 'check')}${w.c.med ? row('Medication days', '약 기록 완료일', 'med') : ''}${w.c.money ? row('Money checks', '돈 점검', 'money') : ''}${w.c.paper ? row('Papers finished', '다 읽은 신문', 'paper') : ''}${row('Check-ins', '체크인', 'checkin')}${row('Days with food logged', '음식 기록한 날', 'food')}${row('To-dos, up to 10 a day', '할 일 (하루 10개까지)', 'todo')}</details></section>`;
 }
 function challengeCard() {
   const w = worldState(), days = 7 - (today0().getDay() + 6) % 7;
@@ -2100,7 +2108,7 @@ function restOfDay(k, x) {
 function renderToday() {
   const x = todayParts(), k = nextUp(x), hc = heroCopy(x.ci, x.rd, x.p, checkinStreak());
   return `<div class="brandbar"><div class="logo" role="img" aria-label="Ilsang"></div>${headRight()}</div><header class="head hero rise"><div><div class="eyebrow">${dowLong(x.t)} · ${mdate(x.t)} · ${greeting()}</div><h1 style="font-size:clamp(23px, 6.2vw, 42px)">${hc.t}</h1></div>${headRight()}</header>
-    <div class="grid today-grid"><div class="stack">${nextCard(k, x)}<div class="tiles">${waterTile()}${foodTile()}${stepsTile()}${treeTile()}</div></div><div class="stack">${medCard()}${restOfDay(k, x)}</div></div>`;
+    <div class="grid today-grid"><div class="stack">${nextCard(k, x)}<div class="tiles">${waterTile()}${foodTile()}${stepsTile()}${treeTile()}</div></div><div class="stack">${medCard()}${paperCard()}${restOfDay(k, x)}</div></div>`;
 }
 
 /* ---------- exercise info + swap ---------- */
@@ -2595,6 +2603,71 @@ function medHealth(days) {
   if (!l.length && !prn.length) return '';
   return `<section class="card wide rise" style="animation-delay:.2s"><div class="card-h"><h2>${L('Medications', '약')}</h2><span class="muted" style="font-size:12px">${L(`${days / 7} weeks`, `${days / 7}주`)}</span></div>${l.map(([m, s]) => `<div style="padding:9px 0"><div class="spread" style="font-size:14px"><span>${esc(m.name)}</span><span class="muted num" style="font-size:12px; text-align:right">${statText(s)}</span></div><div class="bar" style="margin-top:7px"><i data-w="${s.taken / (s.taken + s.skip + s.open) * 100}" style="background:${MED_C}"></i></div></div>`).join('')}${prn.map(([m, n]) => `<div class="spread" style="font-size:14px; padding:9px 0"><span>${esc(m.name)} <span class="muted">· ${L('as needed', '필요할 때')}</span></span><span class="muted num" style="font-size:12px">${L(`${n} logged`, `${n}번 기록`)}</span></div>`).join('')}</section>`;
 }
+
+/* ---------- the paper ----------
+ * A short daily paper written each morning by a scheduled task into the Sheet's Paper tab. A week is kept; saved stories stay. */
+const PAPER_SECS = [['medicine', 'Medicine', '의학'], ['markets', 'Markets', '시장'], ['world', 'World', '세계'], ['us', 'US', '미국'], ['ny', 'New York', '뉴욕']];
+const secName = k => { const s = PAPER_SECS.find(x => x[0] === k); return s ? L(s[1], s[2]) : ''; };
+const paperDates = () => { const from = iso(addDays(today0(), -6)), ti = iso(today0()); return [...new Set(Store.s.paper.map(n => n.date))].filter(d => d >= from && d <= ti).sort().reverse(); };
+const paperOf = d => Store.s.paper.filter(n => n.date === d).sort((a, b) => a.order - b.order);
+const paperMins = l => Math.max(1, Math.round(l.length * .6));
+const paperDay = d => d === iso(today0()) ? L('Today', '오늘') : d === iso(addDays(today0(), -1)) ? L('Yesterday', '어제') : `${dowLong(fromIso(d))}, ${mdate(fromIso(d))}`;
+const laterId = n => 'p~' + n.id;
+let ppTab = 'all', ppDate = '';
+function paperCard() {
+  const d = paperDates()[0], saved = Store.s.paper.some(n => n.saved); if (!d && !saved) return '';
+  const l = d ? paperOf(d) : [], read = Store.s.reads.includes(d), old = d && d !== iso(today0());
+  return `<section class="card rise" style="padding:16px 20px" aria-label="${L('Your paper', '나의 신문')}"><div class="spread"><h2 style="font:500 15px/1.2 var(--sans); margin:0">${L('Your paper', '나의 신문')}</h2><span class="muted num" style="font-size:13px">${!d ? '' : read ? L(`Read, +${XP.paper} XP`, `읽음, +${XP.paper} XP`) : L(`${l.length} ${l.length === 1 ? 'story' : 'stories'}, ${paperMins(l)} min`, `기사 ${l.length}개, ${paperMins(l)}분`)}</span></div>
+    ${old || !d ? `<p class="aim-s" style="margin-top:6px">${d ? L(`From ${paperDay(d).replace('Yesterday', 'yesterday')}. Today's isn't here yet.`, `${paperDay(d)} 신문이에요. 오늘 신문은 아직 없어요.`) : L('No new paper this week. Your saved stories are here.', '이번 주에는 새 신문이 없어요. 저장한 기사는 볼 수 있어요.')}</p>` : ''}
+    ${l.length ? `<p style="margin:10px 0 14px; font-size:16px; line-height:1.4; text-wrap:pretty; overflow-wrap:anywhere">${esc(L(l[0].h, l[0].hKo || l[0].h))}</p>` : '<div style="height:12px"></div>'}
+    <button class="btn btn-sm btn-ghost" data-act="pp-open">${!d ? L('Saved stories', '저장한 기사') : read ? L('Read again', '다시 읽기') : L('Read', '읽기')}</button></section>`;
+}
+function paperStory(n, withDate) {
+  const i = esc(n.id), later = Store.s.todos.some(t => t.id === laterId(n));
+  return `<article class="pp-s"><div class="muted" style="font-size:13px">${[secName(n.sec), withDate ? mdate(fromIso(n.date)) : '', n.t ? L(`${esc(n.t)}, which you own`, `보유 종목 ${esc(n.t)}`) : ''].filter(Boolean).join(' · ')}</div>
+    <h3>${esc(L(n.h, n.hKo || n.h))}</h3><p>${esc(L(n.w, n.wKo || n.w))}</p>${n.early ? `<p style="margin-top:6px; font-size:13px; color:var(--warn)">${L('Early research, not yet peer reviewed.', '아직 동료 심사를 거치지 않은 초기 연구예요.')}</p>` : ''}
+    <a class="pp-l" href="${esc(n.url)}" target="_blank" rel="noopener noreferrer">${esc(n.src || L('Source', '출처'))}</a>
+    <div class="wrap8"><button class="lc" data-act="pp-save" data-id="${i}" aria-pressed="${!!n.saved}">${n.saved ? L('Saved', '저장됨') : L('Save', '저장')}</button><button class="lc" data-act="pp-later" data-id="${i}" aria-pressed="${later}">${later ? L('On your to-dos', '할 일에 있음') : L('Read later', '나중에 읽기')}</button></div></article>`;
+}
+function paperBody() {
+  const ds = paperDates(), d = ppDate, day = paperOf(d), secs = PAPER_SECS.filter(s => day.some(n => n.sec === s[0]));
+  if (ppTab !== 'all' && ppTab !== 'saved' && !secs.some(s => s[0] === ppTab)) ppTab = 'all';
+  const saved = ppTab === 'saved', l = saved ? Store.s.paper.filter(n => n.saved).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : a.order - b.order) : day.filter(n => ppTab === 'all' || n.sec === ppTab), read = Store.s.reads.includes(d), rest = ds.filter(x => x !== d);
+  const chip = (k, t) => `<button class="lc" data-act="pp-tab" data-v="${k}" aria-pressed="${ppTab === k}">${t}</button>`;
+  return `<div class="wrap8" style="margin-bottom:14px">${chip('all', L('All', '전체'))}${secs.map(s => chip(s[0], L(s[1], s[2]))).join('')}${chip('saved', L('Saved', '저장됨'))}</div>
+    ${l.map(n => paperStory(n, saved)).join('') || `<p class="muted" style="margin:8px 0 24px; font-size:14px">${saved ? L('Stories you save stay here.', '저장한 기사는 여기에 남아요.') : L('No stories this week yet.', '이번 주에는 아직 기사가 없어요.')}</p>`}
+    ${ppTab === 'all' && day.length ? `<div class="pp-end"><p style="margin:0 0 12px; font-weight:500">${d === iso(today0()) ? L('That\'s all for today', '오늘은 여기까지예요') : L('That\'s the whole paper', '여기까지예요')}</p>${read ? `<span class="chip good">${L('Finished', '다 읽었어요')}</span>` : d === ds[0] ? `<button class="btn btn-primary" data-act="pp-done">${L('Finish the paper', '신문 다 읽기')}</button>` : ''}</div>` : ''}
+    ${ppTab === 'all' && rest.length ? `<div style="margin-top:24px"><p class="aim-s" style="margin-bottom:10px">${L('Other papers this week', '이번 주 다른 신문')}</p><div class="wrap8">${rest.map(x => `<button class="lc" data-act="pp-day" data-v="${x}">${paperDay(x)}</button>`).join('')}</div></div>` : ''}
+    <p class="muted" style="font-size:12px; line-height:1.5; margin:24px 0 0">${L('Claude writes these summaries from web search, so they can be wrong. Open the source before you rely on one. Nothing here is medical or investment advice.', 'Claude가 웹 검색으로 쓴 요약이라 틀릴 수 있어요. 중요한 내용은 원문을 확인하세요. 의학적 조언이나 투자 조언이 아니에요.')}</p>`;
+}
+function openPaper() { openSheet(`${sheetHead(ppDate ? `${dowLong(fromIso(ppDate))}, ${mdate(fromIso(ppDate))}` : '', L('Your paper', '나의 신문'))}<div data-paper>${paperBody()}</div>`, { full: true }); }
+/* redraws in place, keeping the scroll position and the button that was tapped */
+function drawPaper(el) {
+  const box = $('#layer [data-paper]'); if (!box) return; const { act, id, v } = el.dataset; box.innerHTML = paperBody();
+  const b = [...box.querySelectorAll(`[data-act="${act}"]`)].find(x => x.dataset.id === id && x.dataset.v === v); if (b) b.focus({ preventScroll: true });
+}
+const Paper = {
+  keep(n, on) { if (!!n.saved === on) return; n.saved = on; Store.save(); remote('savePaper', n.id, on); },
+  finish(d) { if (Store.s.reads.includes(d)) return false; Store.s.reads.push(d); Store.save(); remote('finishPaper', d); return true; },
+};
+const PAPER_ACTS = {
+  'pp-open': () => { ppDate = paperDates()[0] || ''; ppTab = ppDate ? 'all' : 'saved'; openPaper(); },
+  'pp-day': el => { ppDate = el.dataset.v; ppTab = 'all'; openPaper(); },
+  'pp-tab': el => { ppTab = el.dataset.v; drawPaper(el); },
+  'pp-save': el => { const n = Store.s.paper.find(x => x.id === el.dataset.id); if (!n) return; Paper.keep(n, !n.saved); drawPaper(el); render(); },
+  'pp-later': el => {
+    const n = Store.s.paper.find(x => x.id === el.dataset.id); if (!n) return; const id = laterId(n), t = Store.s.todos.find(x => x.id === id);
+    if (t && t.st === 'done') return toast(L('Already ticked off in Plan', '할 일에서 이미 끝냈어요'));
+    if (t) { Todo.del(t); toast(L('Taken off your to-dos', '할 일에서 뺐어요')); }
+    else {
+      const l = lists()[0]; if (!l) return toast(L('Make a to-do list in Plan first', '할 일 탭에서 목록을 먼저 만드세요'), true);
+      Todo.save({ id, date: iso(today0()), list: l.id, title: `${L('Read', '읽기')}: ${L(n.h, n.hKo || n.h)}`.slice(0, 200), time: '', st: 'open', rid: '', ev: '' }); Paper.keep(n, true);
+      toast(L('On today\'s to-dos. The story is under Saved.', '오늘 할 일에 추가했어요. 기사는 저장됨에 있어요.'));
+    }
+    drawPaper(el); render();
+  },
+  'pp-done': () => { if (Paper.finish(ppDate)) toast(L(`Finished, +${XP.paper} XP`, `다 읽었어요, +${XP.paper} XP`)); closeSheet(); render(); },
+};
 
 /* ---------- plan: calendar + to-dos ---------- */
 const COLORS = ['#3D55B8', '#2F87B8', '#2E8F88', '#3E9A62', '#8562BC', '#CB3F58', '#D94596', '#D9652B', '#C07A08', '#6B7280'];
@@ -3432,7 +3505,7 @@ function openReminders() {
 }
 /* what's still on this phone and not in the Sheet yet */
 function openSync() {
-  const name = { setMoney: ['Money settings', '돈 설정'], saveAccount: ['Account', '계좌'], removeAccount: ['Account deleted', '계좌 삭제'], saveHolding: ['Holding', '보유 종목'], removeHolding: ['Holding removed', '보유 종목 삭제'], saveMoneyCheck: ['Money check', '돈 점검'], saveMed: ['Medication', '약'], removeMed: ['Medication deleted', '약 삭제'], saveDoses: ['Medication log', '약 기록'], removeDose: ['Medication log undone', '약 기록 취소'], logFluid: ['Drink', '음료'], undoFluid: ['Undo drink', '음료 취소'], logFood: ['Food', '음식'], removeFood: ['Food removed', '음식 삭제'], saveCheckin: ['Check-in', '체크인'], logWorkout: ['Workout', '운동'], setPlanStatus: ['Workout done', '운동 완료'], setWeight: ['Lift weight', '운동 중량'], setGrocery: ['Groceries', '장보기'], saveMyMeal: ['My meal', '내 식단'], removeMyMeal: ['Meal removed', '식단 삭제'], saveTodo: ['To-do', '할 일'], removeTodo: ['To-do removed', '할 일 삭제'], saveRoutine: ['Routine', '루틴'], removeRoutine: ['Routine removed', '루틴 삭제'], saveList: ['List', '목록'], saveAim: ['Goal', '목표'], saveArea: ['Goal category', '목표 분류'], saveCheck: ['Sunday check', '일요일 점검'] };
+  const name = { savePaper: ['Saved story', '저장한 기사'], finishPaper: ['Paper finished', '신문 다 읽음'], setMoney: ['Money settings', '돈 설정'], saveAccount: ['Account', '계좌'], removeAccount: ['Account deleted', '계좌 삭제'], saveHolding: ['Holding', '보유 종목'], removeHolding: ['Holding removed', '보유 종목 삭제'], saveMoneyCheck: ['Money check', '돈 점검'], saveMed: ['Medication', '약'], removeMed: ['Medication deleted', '약 삭제'], saveDoses: ['Medication log', '약 기록'], removeDose: ['Medication log undone', '약 기록 취소'], logFluid: ['Drink', '음료'], undoFluid: ['Undo drink', '음료 취소'], logFood: ['Food', '음식'], removeFood: ['Food removed', '음식 삭제'], saveCheckin: ['Check-in', '체크인'], logWorkout: ['Workout', '운동'], setPlanStatus: ['Workout done', '운동 완료'], setWeight: ['Lift weight', '운동 중량'], setGrocery: ['Groceries', '장보기'], saveMyMeal: ['My meal', '내 식단'], removeMyMeal: ['Meal removed', '식단 삭제'], saveTodo: ['To-do', '할 일'], removeTodo: ['To-do removed', '할 일 삭제'], saveRoutine: ['Routine', '루틴'], removeRoutine: ['Routine removed', '루틴 삭제'], saveList: ['List', '목록'], saveAim: ['Goal', '목표'], saveArea: ['Goal category', '목표 분류'], saveCheck: ['Sunday check', '일요일 점검'] };
   const l = Q.all(), bad = l.some(o => o.bad);
   openSheet(`${sheetHead(L('Sync', '동기화'), bad ? L('Some changes weren\'t saved', '저장되지 않은 변경이 있어요') : L('Waiting for a connection', '연결을 기다리는 중'))}
     <p class="muted" style="margin:0 0 12px; font-size:14px">${bad ? L('They\'re still on this phone. Try again, or remove the ones that keep failing.', '아직 이 기기에 있어요. 다시 시도하거나 계속 실패하는 항목을 지울 수 있어요.') : L('These are safe on this phone and will save on their own.', '이 기기에 안전하게 있고 자동으로 저장돼요.')}</p>
@@ -3584,7 +3657,7 @@ function calToast(p, r) {
 /* ---------- events ---------- */
 const H = {
   ...PLAN_ACTS,
-  ...GOAL_ACTS, ...MED_ACTS, ...MONEY_ACTS,
+  ...GOAL_ACTS, ...MED_ACTS, ...MONEY_ACTS, ...PAPER_ACTS,
   go: el => { if (el.dataset.v) setProgView(el.dataset.v); closeSheet(true); go(el.dataset.to); },
   close: () => { closeSheet(); render(); }, // an active session stays saved; Resume brings it back
   resume: () => openWorkout(),
@@ -3727,18 +3800,28 @@ function screenMsg(title, body, action) {
   $('#screen').innerHTML = `<div style="min-height:70vh; display:grid; place-items:center; text-align:center"><div><div class="logo" role="img" aria-label="Ilsang" style="width:230px; margin:0 auto"></div>
     <p class="disp" style="font-size:20px; margin:18px 0 6px">${title}</p><p class="muted" style="margin:0 0 18px; font-size:14px">${body}</p>${action || ''}</div></div>`;
 }
+/* keeps every open device in step: a window left open looks for changes made elsewhere once a minute, then every five
+   minutes when nobody has touched it for a while. Never while a panel is open or something is being typed. */
+let syncedAt = 0, touchedAt = Date.now(), syncEvery = 60000;
+const busyScreen = () => !!$('#layer .sheet') || !!document.getElementById('lock') || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
+function keepInStep(back) {
+  if (!Store.s || document.visibilityState !== 'visible' || busyScreen()) return;
+  if (pl.stale) { pl.stale = false; render(); }
+  const age = Date.now() - syncedAt, due = back === true ? Math.min(15000, syncEvery) : Date.now() - touchedAt < 6e5 ? syncEvery : syncEvery * 5;
+  if (navigator.onLine !== false && age >= due) refresh();
+}
 function refresh(manual) {
   if (!LIVE) return;
   if (route === 'plan') Agenda.need(plDay().slice(0, 7), manual);
   const later = () => { wantRefresh = Math.max(wantRefresh, manual ? 2 : 1); };
   if (pending || Q.sending || Q.live().length) { later(); Q.flush(); return; } // saves go first, so the Sheet can't overwrite them
-  const seen = writes;
+  const seen = writes; syncedAt = Date.now();
   google.script.run.withSuccessHandler(st => {
     if (seen !== writes) { later(); Q.flush(); return; } // something was logged meanwhile: this copy is already old
     const same = x => JSON.stringify({ ...x, priceAt: 0 }), before = same(Store.s), named = st.name && !P.name;
     if (named) { P.name = st.name; savePrefs(); }
     Store.s = norm(st); Store.save();
-    if ((named || same(Store.s) !== before) && !$('#layer .sheet')) softRender();
+    if (named || same(Store.s) !== before) softRender();
     if (manual) toast(L('Up to date with your Sheet', '시트와 동기화됨'));
   }).withFailureHandler(e => {
     if (!Store.s) screenMsg(L('Couldn\'t reach your Sheet', '시트에 연결하지 못했어요'), esc(e && e.message || e), `<button class="btn btn-primary" data-act="retry">${L('Try again', '다시 시도')}</button>`);
@@ -3759,6 +3842,9 @@ if (LIVE) {
     if (Store.s && shown !== iso(today0())) { shown = iso(today0()); render(); }
     refresh();
   });
+  setInterval(keepInStep, 5000);
+  window.addEventListener('focus', () => { touchedAt = Date.now(); keepInStep(true); });
+  document.addEventListener('pointerdown', () => { touchedAt = Date.now(); }, { passive: true });
   window.addEventListener('online', () => { Q.fails = 0; Q.flush(); });
   window.addEventListener('offline', () => Q.show());
   Q.show();
